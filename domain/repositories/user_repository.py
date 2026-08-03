@@ -12,5 +12,9 @@ class IUserRepository(ABC):
         pass
 
     @abstractmethod
+    def get_current_verse_id(self, user_id: str) -> int:
+        pass
+
+    @abstractmethod
     def update_progress(self, user_id: str, verse_id: int) -> None:
         pass

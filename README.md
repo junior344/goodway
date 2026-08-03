@@ -111,15 +111,15 @@ chapters (
   UNIQUE(book_id, number)
 )
 
--- Versets (31 102 × 2 langues = ~62 204 lignes)
+-- Versets (31 102 lignes, une par verset)
 verses (
   id SERIAL PRIMARY KEY,
   chapter_id INT → chapters(id),
   number INT,
-  text TEXT,
-  language TEXT,              -- 'fr' | 'en'
+  text_fr TEXT,
+  text_en TEXT,
   global_order INT,           -- 1 à 31102, position absolue dans la Bible
-  UNIQUE(chapter_id, number, language)
+  UNIQUE(chapter_id, number)
 )
 
 -- Utilisateurs (lié à auth.users via trigger Supabase)
@@ -235,10 +235,10 @@ CREATE TABLE verses (
   id SERIAL PRIMARY KEY,
   chapter_id INT REFERENCES chapters(id) ON DELETE CASCADE,
   number INT NOT NULL,
-  text TEXT NOT NULL,
-  language TEXT CHECK (language IN ('fr', 'en')) NOT NULL,
+  text_fr TEXT NOT NULL,
+  text_en TEXT NOT NULL,
   global_order INT NOT NULL,
-  UNIQUE(chapter_id, number, language)
+  UNIQUE(chapter_id, number)
 );
 
 CREATE TABLE public.users (
@@ -297,8 +297,7 @@ Résultat attendu :
 ```
 ✅ 66 livres
 ✅ 1189 chapitres
-✅ ~31 102 versets FR (LSG)
-✅ ~31 102 versets EN (KJV)
+✅ ~31 102 versets (text_fr + text_en)
 ```
 
 ### 6. Lancer l'API

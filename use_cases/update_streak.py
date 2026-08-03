@@ -6,7 +6,7 @@ class UpdateStreak:
     def __init__(self, user_repo: IUserRepository):
         self.user_repo = user_repo
 
-    def execute(self, user_id: str) -> dict:
+    def execute(self, user_id: str) -> dict[str, int]:
         user = self.user_repo.get_by_id(user_id)
         now = datetime.now(timezone.utc)
 

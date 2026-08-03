@@ -9,14 +9,21 @@ Sources: Midvash bible-data (domaine public)
 """
 
 import json
+import os
 import time
 import urllib.request
+from typing import Any, Iterator, cast
+
+from dotenv import load_dotenv  # type: ignore[import-untyped]
+from postgrest.types import CountMethod
 from supabase import create_client, Client
 
 # ─── Configuration ────────────────────────────────────────────────────────────
 
-SUPABASE_URL = "https://ton-projet.supabase.co"   # ← remplace
-SUPABASE_KEY = "ta-service-role-key"               # ← remplace (service role, pas anon)
+load_dotenv()
+
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_KEY = os.environ["SUPABASE_SERVICE_KEY"]  # service role / secret, pas anon/publishable
 
 VERSIONS = [
     {
@@ -51,25 +58,56 @@ TESTAMENT = {
     for i, book in enumerate(CANONICAL_ORDER)
 }
 
+# Le JSON Midvash ne fournit pas de nom français ("name"/"englishName" seulement) → mapping manuel
+FRENCH_NAMES = dict(zip(CANONICAL_ORDER, [
+    "Genèse", "Exode", "Lévitique", "Nombres", "Deutéronome", "Josué", "Juges", "Ruth",
+    "1 Samuel", "2 Samuel", "1 Rois", "2 Rois", "1 Chroniques", "2 Chroniques", "Esdras", "Néhémie",
+    "Esther", "Job", "Psaumes", "Proverbes", "Ecclésiaste", "Cantique des Cantiques", "Ésaïe", "Jérémie",
+    "Lamentations", "Ézéchiel", "Daniel", "Osée", "Joël", "Amos", "Abdias", "Jonas",
+    "Michée", "Nahum", "Habacuc", "Sophonie", "Aggée", "Zacharie", "Malachie",
+    "Matthieu", "Marc", "Luc", "Jean", "Actes", "Romains", "1 Corinthiens", "2 Corinthiens",
+    "Galates", "Éphésiens", "Philippiens", "Colossiens", "1 Thessaloniciens", "2 Thessaloniciens",
+    "1 Timothée", "2 Timothée", "Tite", "Philémon", "Hébreux", "Jacques", "1 Pierre", "2 Pierre",
+    "1 Jean", "2 Jean", "3 Jean", "Jude", "Apocalypse",
+]))
+
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
-def fetch_json(url: str) -> dict:
+def fetch_json(url: str) -> dict[str, Any]:
     print(f"  Téléchargement: {url}")
     with urllib.request.urlopen(url) as r:
         return json.loads(r.read())
 
-def chunks(lst: list, n: int):
+def chunks(lst: list[Any], n: int) -> Iterator[list[Any]]:
     """Découpe une liste en sous-listes de taille n."""
     for i in range(0, len(lst), n):
         yield lst[i:i + n]
 
+def fetch_all(supabase: Client, table: str, select: str, page_size: int = 1000) -> list:
+    """Récupère toutes les lignes d'une table en paginant (Supabase limite à 1000 lignes/requête)."""
+    rows = []
+    offset = 0
+    while True:
+        batch = (
+            supabase.table(table)
+            .select(select)
+            .range(offset, offset + page_size - 1)
+            .execute()
+            .data
+        )
+        rows.extend(batch)
+        if len(batch) < page_size:
+            break
+        offset += page_size
+    return rows
+
 # ─── Étape 1 : books & chapters (une seule fois, indépendant de la langue) ───
 
-def populate_books_and_chapters(supabase: Client, bible_data: dict):
+def populate_books_and_chapters(supabase: Client, bible_data: dict[str, Any]):
     print("\n[1/3] Population des livres et chapitres...")
 
-    books_to_insert = []
-    chapters_to_insert = []
+    books_to_insert: list[dict[str, Any]] = []
+    chapters_to_insert: list[dict[str, Any]] = []
 
     for book in bible_data["books"]:
         osis = book["book"]
@@ -81,8 +119,8 @@ def populate_books_and_chapters(supabase: Client, bible_data: dict):
 
         books_to_insert.append({
             "osis_code": osis,
-            "name_fr": book.get("name", osis),  # sera mis à jour avec la version FR
-            "name_en": book.get("name", osis),  # sera mis à jour avec la version EN
+            "name_fr": FRENCH_NAMES.get(osis, osis),
+            "name_en": book.get("englishName", osis),
             "testament": TESTAMENT[osis],
             "order_index": order_index,
         })
@@ -92,7 +130,7 @@ def populate_books_and_chapters(supabase: Client, bible_data: dict):
     supabase.table("books").upsert(books_to_insert, on_conflict="osis_code").execute()
 
     # Récupération des IDs insérés
-    books_in_db = supabase.table("books").select("id, osis_code").execute().data
+    books_in_db = fetch_all(supabase, "books", "id, osis_code")
     book_id_map = {b["osis_code"]: b["id"] for b in books_in_db}
 
     # Chapitres
@@ -100,7 +138,7 @@ def populate_books_and_chapters(supabase: Client, bible_data: dict):
         osis = book["book"]
         if osis not in book_id_map:
             continue
-        book_id = book_id_map[osis]
+        book_id = cast(int, book_id_map[osis])
 
         for chapter in book["chapters"]:
             chapters_to_insert.append({
@@ -117,13 +155,13 @@ def populate_books_and_chapters(supabase: Client, bible_data: dict):
     print("  ✅ Livres et chapitres insérés.")
     return book_id_map
 
-# ─── Étape 2 : versets (par langue) ──────────────────────────────────────────
+# ─── Étape 2 : versets (une ligne par verset, text_fr + text_en) ────────────
 
-def populate_verses(supabase: Client, bible_data: dict, language: str, book_id_map: dict):
-    print(f"\n[2/3] Population des versets ({language.upper()})...")
+def populate_verses(supabase: Client, fr_data: dict, en_data: dict, book_id_map: dict):
+    print("\n[2/3] Population des versets (FR + EN)...")
 
     # Récupération du mapping chapter_id
-    chapters_in_db = supabase.table("chapters").select("id, book_id, number").execute().data
+    chapters_in_db = fetch_all(supabase, "chapters", "id, book_id, number")
     chapter_id_map = {
         (c["book_id"], c["number"]): c["id"]
         for c in chapters_in_db
@@ -133,30 +171,48 @@ def populate_verses(supabase: Client, bible_data: dict, language: str, book_id_m
     global_order = 0
 
     # On parcourt dans l'ordre canonique pour garantir le global_order
-    book_data_map = {b["book"]: b for b in bible_data["books"]}
+    fr_books = cast(list[dict[str, Any]], fr_data["books"])
+    en_books = cast(list[dict[str, Any]], en_data["books"])
+    fr_book_map: dict[str, dict[str, Any]] = {b["book"]: b for b in fr_books}
+    en_book_map: dict[str, dict[str, Any]] = {b["book"]: b for b in en_books}
 
     for osis in CANONICAL_ORDER:
-        if osis not in book_data_map or osis not in book_id_map:
+        if osis not in fr_book_map or osis not in book_id_map:
             continue
 
-        book = book_data_map[osis]
-        book_id = book_id_map[osis]
+        fr_book = fr_book_map[osis]
+        en_book = en_book_map.get(osis)
+        book_id = cast(int, book_id_map[osis])
 
-        for chapter in book["chapters"]:
-            chapter_num = chapter["chapter"]
+        en_chapters_by_num: dict[int, dict[str, Any]] = {
+            int(c["chapter"]): c for c in (en_book["chapters"] if en_book else [])
+        }
+
+        for fr_chapter in fr_book["chapters"]:
+            chapter_num = fr_chapter["chapter"]
             chapter_id = chapter_id_map.get((book_id, chapter_num))
 
             if not chapter_id:
                 print(f"  ⚠️  Chapitre introuvable: {osis} {chapter_num}")
                 continue
 
-            for verse in chapter["verses"]:
+            en_chapter = en_chapters_by_num.get(chapter_num)
+            en_verses_by_num = {
+                v["number"]: v["text"] for v in (en_chapter["verses"] if en_chapter else [])
+            }
+
+            for verse in fr_chapter["verses"]:
+                en_text = en_verses_by_num.get(verse["number"])
+                if en_text is None:
+                    print(f"  ⚠️  Verset EN introuvable: {osis} {chapter_num}:{verse['number']}")
+                    continue
+
                 global_order += 1
                 verses_to_insert.append({
                     "chapter_id": chapter_id,
-                    "number": verse["verse"],
-                    "text": verse["text"].strip(),
-                    "language": language,
+                    "number": verse["number"],
+                    "text_fr": verse["text"].strip(),
+                    "text_en": en_text.strip(),
                     "global_order": global_order,
                 })
 
@@ -165,40 +221,39 @@ def populate_verses(supabase: Client, bible_data: dict, language: str, book_id_m
     # Insertion par batch de 500
     for i, batch in enumerate(chunks(verses_to_insert, 500)):
         supabase.table("verses").upsert(
-            batch, on_conflict="chapter_id,number,language"
+            batch, on_conflict="chapter_id,number"
         ).execute()
         print(f"  Batch {i+1}/{(len(verses_to_insert)//500)+1} inséré...")
         time.sleep(0.1)  # Évite le rate limiting Supabase
 
-    print(f"  ✅ Versets {language.upper()} insérés.")
+    print("  ✅ Versets insérés.")
 
 # ─── Étape 3 : vérification ───────────────────────────────────────────────────
 
 def verify(supabase: Client):
     print("\n[3/3] Vérification...")
 
-    books_count = supabase.table("books").select("id", count="exact").execute().count
-    chapters_count = supabase.table("chapters").select("id", count="exact").execute().count
-    verses_fr = supabase.table("verses").select("id", count="exact").eq("language", "fr").execute().count
-    verses_en = supabase.table("verses").select("id", count="exact").eq("language", "en").execute().count
+    books_count = supabase.table("books").select("id", count=CountMethod.exact).execute().count
+    chapters_count = supabase.table("chapters").select("id", count=CountMethod.exact).execute().count
+    verses_count = supabase.table("verses").select("id", count=CountMethod.exact).execute().count
 
     print(f"  Livres    : {books_count} (attendu: 66)")
     print(f"  Chapitres : {chapters_count} (attendu: 1189)")
-    print(f"  Versets FR: {verses_fr} (attendu: ~31102)")
-    print(f"  Versets EN: {verses_en} (attendu: ~31102)")
+    print(f"  Versets   : {verses_count} (attendu: ~31102)")
 
     # Vérification spot: Jean 3:16
     jean316 = (
         supabase.table("verses")
-        .select("text, global_order")
-        .eq("language", "fr")
+        .select("text_fr, text_en, global_order")
         .eq("global_order", 26136)  # position canonique de Jean 3:16
         .execute()
         .data
     )
-    if jean316:
-        print(f"\n  Spot check Jean 3:16 (FR):")
-        print(f"  → {jean316[0]['text']}")
+    verse_row = jean316[0] if jean316 else None
+    if isinstance(verse_row, dict):
+        print(f"\n  Spot check Jean 3:16:")
+        print(f"  FR → {verse_row['text_fr']}")
+        print(f"  EN → {verse_row['text_en']}")
     else:
         print("  ⚠️  Spot check échoué — vérifie le global_order de Jean 3:16")
 
@@ -215,16 +270,14 @@ def main():
     print("Téléchargement de la version FR (LSG)...")
     lsg_data = fetch_json(VERSIONS[0]["url"])
 
+    print("Téléchargement de la version EN (KJV)...")
+    kjv_data = fetch_json(VERSIONS[1]["url"])
+
     # Étape 1 : livres et chapitres (structure, indépendante de la langue)
     book_id_map = populate_books_and_chapters(supabase, lsg_data)
 
-    # Étape 2 : versets FR
-    populate_verses(supabase, lsg_data, "fr", book_id_map)
-
-    # Étape 2 : versets EN
-    print("\nTéléchargement de la version EN (KJV)...")
-    kjv_data = fetch_json(VERSIONS[1]["url"])
-    populate_verses(supabase, kjv_data, "en", book_id_map)
+    # Étape 2 : versets (une ligne par verset, text_fr + text_en)
+    populate_verses(supabase, lsg_data, kjv_data, book_id_map)
 
     # Étape 3 : vérification
     verify(supabase)

@@ -1,32 +1,59 @@
-from typing import List
+from typing import Any, Dict, List
+
 from domain.entities.verse import Verse
 from domain.repositories.verse_repository import IVerseRepository
 from infrastructure.supabase_client import get_supabase
 
+
+def _to_verse(data: Dict[str, Any]) -> Verse:
+    return Verse(
+        id=int(data["id"]),
+        chapter_id=int(data["chapter_id"]),
+        number=int(data["number"]),
+        text_fr=str(data["text_fr"]),
+        text_en=str(data["text_en"]),
+        global_order=int(data["global_order"]),
+    )
+
+
 class SupabaseVerseRepository(IVerseRepository):
 
-    def get_verse_by_global_order(self, global_order: int, language: str) -> Verse:
+    def get_verse_by_id(self, verse_id: int) -> Verse:
+        supabase = get_supabase()
+        data = (
+            supabase.table("verses")
+            .select("*")
+            .eq("id", verse_id)
+            .single()
+            .execute()
+            .data
+        )
+        if not isinstance(data, dict):
+            raise ValueError(f"Verset introuvable: id={verse_id}")
+        return _to_verse(data)
+
+    def get_verse_by_global_order(self, global_order: int) -> Verse:
         supabase = get_supabase()
         data = (
             supabase.table("verses")
             .select("*")
             .eq("global_order", global_order)
-            .eq("language", language)
             .single()
             .execute()
             .data
         )
-        return Verse(**data)
+        if not isinstance(data, dict):
+            raise ValueError(f"Verset introuvable: global_order={global_order}")
+        return _to_verse(data)
 
-    def get_verses_by_chapter(self, chapter_id: int, language: str) -> List[Verse]:
+    def get_verses_by_chapter(self, chapter_id: int) -> List[Verse]:
         supabase = get_supabase()
         data = (
             supabase.table("verses")
             .select("*")
             .eq("chapter_id", chapter_id)
-            .eq("language", language)
             .order("number")
             .execute()
             .data
         )
-        return [Verse(**v) for v in data]
+        return [_to_verse(v) for v in data if isinstance(v, dict)]

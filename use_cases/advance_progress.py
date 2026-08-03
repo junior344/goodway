@@ -8,7 +8,12 @@ class AdvanceProgress:
         self.user_repo = user_repo
         self.verse_repo = verse_repo
 
-    def execute(self, user_id: str, current_global_order: int) -> int:
-        next_order = min(current_global_order + 1, TOTAL_VERSES)
-        self.user_repo.update_progress(user_id, next_order)
-        return next_order
+    def execute(self, user_id: str) -> int:
+        current_verse_id = self.user_repo.get_current_verse_id(user_id)
+        current_verse = self.verse_repo.get_verse_by_id(current_verse_id)
+
+        next_global_order = min(current_verse.global_order + 1, TOTAL_VERSES)
+        next_verse = self.verse_repo.get_verse_by_global_order(next_global_order)
+
+        self.user_repo.update_progress(user_id, next_verse.id)
+        return next_global_order

@@ -8,4 +8,4 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
 
-settings = Settings()
+settings = Settings()  # pyright: ignore[reportCallIssue] — champs fournis par .env à l'exécution
