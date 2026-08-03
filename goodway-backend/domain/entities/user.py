@@ -1,0 +1,15 @@
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Optional
+
+@dataclass
+class User:
+    id: str
+    email: str
+    language: str
+    plan: str
+    trial_started_at: Optional[datetime]
+    plan_expires_at: Optional[datetime]
+    current_streak: int
+    longest_streak: int
+    last_read_at: Optional[datetime]

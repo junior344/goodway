@@ -1,0 +1,13 @@
+from abc import ABC, abstractmethod
+from typing import List
+from domain.entities.verse import Verse
+
+class IVerseRepository(ABC):
+
+    @abstractmethod
+    def get_verse_by_global_order(self, global_order: int, language: str) -> Verse:
+        pass
+
+    @abstractmethod
+    def get_verses_by_chapter(self, chapter_id: int, language: str) -> List[Verse]:
+        pass
