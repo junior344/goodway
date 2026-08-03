@@ -17,10 +17,11 @@ build/
 .vscode/
 .idea/
 *.swp
-
+.dist
 # OS
 .DS_Store
 Thumbs.db
 
 # Logs
 *.log
+__init__.py
