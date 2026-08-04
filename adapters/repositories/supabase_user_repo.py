@@ -122,3 +122,15 @@ class SupabaseUserRepository(IUserRepository):
         supabase.table("user_progress").update({
             "current_verse_id": verse_id
         }).eq("user_id", user_id).execute()
+
+    def update_language(self, user_id: str, language: str) -> None:
+        supabase = get_supabase()
+        supabase.table("users").update({
+            "language": language
+        }).eq("id", user_id).execute()
+
+    def soft_delete(self, user_id: str) -> None:
+        supabase = get_supabase()
+        supabase.table("users").update({
+            "deleted_at": datetime.now(timezone.utc).isoformat()
+        }).eq("id", user_id).execute()

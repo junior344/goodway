@@ -424,9 +424,10 @@ Le flow est entièrement géré par Supabase Auth :
 - [ ] Endpoint verset du jour (GET /verse/today)
 - [x] Logique de progression
 - [x] Système de streak
-- [ ] Vérification du plan (trial / premium / bloqué)
+- [x] Vérification du plan (trial / premium / bloqué)
 - [x] Endpoint chapitre complet
-- [ ] Endpoints Pointouch (épinglés + journal)
+- [x] Endpoints Pointouch (épinglés + journal)
+- [x] Endpoints /user/me, /user/language, /user/streak, /user/me (DELETE)
 
 ---
 

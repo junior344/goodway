@@ -34,3 +34,11 @@ class IUserRepository(ABC):
     @abstractmethod
     def update_progress(self, user_id: str, verse_id: int) -> None:
         pass
+
+    @abstractmethod
+    def update_language(self, user_id: str, language: str) -> None:
+        pass
+
+    @abstractmethod
+    def soft_delete(self, user_id: str) -> None:
+        pass

@@ -1,0 +1,42 @@
+from typing import Literal
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+
+from adapters.repositories.supabase_user_repo import SupabaseUserRepository
+from infrastructure.auth import get_current_user_id
+from use_cases.delete_account import DeleteAccount
+from use_cases.get_streak import GetStreak
+from use_cases.get_user_profile import GetUserProfile
+from use_cases.update_language import UpdateLanguage
+
+router = APIRouter()
+
+
+class UpdateLanguageRequest(BaseModel):
+    language: Literal["fr", "en"]
+
+
+@router.get("/me")
+def get_me(user_id: str = Depends(get_current_user_id)):
+    use_case = GetUserProfile(user_repo=SupabaseUserRepository())
+    return use_case.execute(user_id)
+
+
+@router.patch("/language")
+def update_language(request: UpdateLanguageRequest, user_id: str = Depends(get_current_user_id)):
+    use_case = UpdateLanguage(user_repo=SupabaseUserRepository())
+    return use_case.execute(user_id, request.language)
+
+
+@router.get("/streak")
+def get_streak(user_id: str = Depends(get_current_user_id)):
+    use_case = GetStreak(user_repo=SupabaseUserRepository())
+    return use_case.execute(user_id)
+
+
+@router.delete("/me")
+def delete_me(user_id: str = Depends(get_current_user_id)):
+    use_case = DeleteAccount(user_repo=SupabaseUserRepository())
+    use_case.execute(user_id)
+    return {"status": "ok"}

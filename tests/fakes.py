@@ -92,6 +92,14 @@ class FakeUserRepository(IUserRepository):
     def set_current_verse(self, user_id: str, verse_id: int) -> None:
         self._progress[user_id] = verse_id
 
+    def update_language(self, user_id: str, language: str) -> None:
+        user = self._users[user_id]
+        self._users[user_id] = replace(user, language=language)
+
+    def soft_delete(self, user_id: str) -> None:
+        user = self._users[user_id]
+        self._users[user_id] = replace(user, deleted_at=datetime.now(timezone.utc))
+
 
 class FakePinnedVerseRepository(IPinnedVerseRepository):
     def __init__(self):
