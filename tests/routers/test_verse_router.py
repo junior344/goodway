@@ -34,3 +34,24 @@ def test_get_today_verse_returns_current_verse(monkeypatch, verse_factory):
     assert response.status_code == 200
     assert response.json()["id"] == 42
     mock_user_repo.get_current_verse_id.assert_called_once_with("user-1")
+
+
+def test_get_chapter_without_token_is_rejected():
+    response = client.get("/verse/chapter/5")
+    assert response.status_code == 422
+
+
+def test_get_chapter_returns_ordered_verses(monkeypatch, verse_factory):
+    v1 = verse_factory(id=2, chapter_id=5, number=1)
+    v2 = verse_factory(id=1, chapter_id=5, number=2)
+
+    mock_verse_repo = MagicMock()
+    mock_verse_repo.get_verses_by_chapter.return_value = [v1, v2]
+
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseVerseRepository", lambda: mock_verse_repo)
+
+    response = client.get("/verse/chapter/5", headers=auth_headers())
+
+    assert response.status_code == 200
+    assert [v["id"] for v in response.json()] == [2, 1]
+    mock_verse_repo.get_verses_by_chapter.assert_called_once_with(5)

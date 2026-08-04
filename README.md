@@ -425,7 +425,7 @@ Le flow est entièrement géré par Supabase Auth :
 - [ ] Logique de progression
 - [ ] Système de streak
 - [ ] Vérification du plan (trial / premium / bloqué)
-- [ ] Endpoint chapitre complet
+- [x] Endpoint chapitre complet
 - [ ] Endpoints Pointouch (épinglés + journal)
 
 ---
