@@ -14,6 +14,8 @@
 | Architecture | Clean Architecture |
 | Auth | Supabase Auth — Google OAuth uniquement |
 | Données bibliques | Midvash bible-data (domaine public) — LSG 1910 (FR) + KJV 1769 (EN) |
+| Paiement (V2) | RevenueCat — Apple IAP + Google Play Billing |
+| Cache (V2) | Redis — notifications push + rate limiting |
 
 ---
 
@@ -194,7 +196,7 @@ bloqué        → tout autre cas → paywall dans l'app
 ## Logique de streak
 
 ```
-last_read_at est NULL        → new_streak = 1 (premier jour)
+last_read_at est NULL               → new_streak = 1 (premier jour)
 diff(aujourd'hui, last_read_at) = 0 → déjà lu aujourd'hui, rien ne change
 diff(aujourd'hui, last_read_at) = 1 → new_streak = current_streak + 1
 diff(aujourd'hui, last_read_at) > 1 → new_streak = 1 (série cassée)
@@ -409,25 +411,176 @@ Le flow est entièrement géré par Supabase Auth :
 3. FastAPI vérifie ce JWT sur chaque requête protégée via `POST /auth/verify`
 4. Le trigger `handle_new_user` crée automatiquement la ligne dans `public.users`
 
-> La configuration Google Cloud (Client ID + SHA-1) est à faire lors du développement du frontend React Native.
+> La configuration Google Cloud (Client ID + SHA-1 Android) est à faire lors du développement du frontend React Native.
 
 ---
 
-## Roadmap V1
+## Roadmap
+
+### V1 — Les fondations (3 mois)
+
+Objectif : une app qui tourne de bout en bout. Un utilisateur peut s'inscrire, configurer son parcours, lire son verset du jour et suivre sa progression.
+
+**Backend**
 
 - [x] Structure Clean Architecture
-- [x] Script de population DB (Midvash LSG + KJV — text_fr + text_en)
 - [x] Tables Supabase créées (books, chapters, verses, users, user_progress, pinned_verses, journal_entries)
 - [x] Trigger handle_new_user
 - [x] RLS sur pinned_verses et journal_entries
-- [ ] Vérification JWT Supabase (POST /auth/verify)
-- [ ] Endpoint verset du jour (GET /verse/today)
-- [x] Logique de progression
-- [x] Système de streak
-- [x] Vérification du plan (trial / premium / bloqué)
-- [x] Endpoint chapitre complet
-- [x] Endpoints Pointouch (épinglés + journal)
-- [x] Endpoints /user/me, /user/language, /user/streak, /user/me (DELETE)
+- [x] Script de population DB (Midvash LSG + KJV — text_fr + text_en)
+- [ ] Vérification JWT Supabase (`POST /auth/verify`)
+- [ ] Endpoint verset du jour (`GET /verse/today`)
+- [ ] Logique de progression (`POST /verse/read`)
+- [ ] Logique de streak (calcul + mise à jour)
+- [ ] Vérification du plan (trial / premium / bloqué)
+- [ ] Endpoint chapitre complet (`GET /verse/chapter/{id}`)
+- [ ] Endpoints Pointouch (épinglés + journal)
+- [ ] Endpoints profil (`GET /user/me`, `PATCH /user/language`, `DELETE /user/me`)
+
+**Frontend — Auth + Onboarding**
+
+- [ ] Écran de connexion Google OAuth
+- [ ] Détection automatique de la langue système (expo-localization)
+- [ ] Onboarding 7 étapes (splash → connexion → carte simulée → quiz → testament → livre → confirmation)
+- [ ] Saisie de carte bancaire simulée (sans vrai paiement)
+- [ ] Attribution automatique du plan `trial` à l'inscription
+
+**Frontend — App + Finitions**
+
+- [ ] Tab Aujourd'hui (verset du jour, streak hebdomadaire, barre de progression, bottom sheet chapitre)
+- [ ] Tab Parcours (livre en cours, stats, progression globale)
+- [ ] Tab Pointouch (versets épinglés + journal spirituel)
+- [ ] Tab Profil (dark mode, langue, suppression de compte)
+- [ ] Paywall sobre si trial expiré
+- [ ] Micro-interactions (bottom sheet, flamme streak, barre de progression)
+- [ ] États vides pour tous les écrans
+- [ ] Soft delete RGPD
+- [ ] Tests Expo Go iOS + Android
+- [ ] Screenshots portfolio
+
+---
+
+### V2 — Monétisation réelle + IA + Langues
+
+Objectif : transformer l'app en produit viable avec de vrais revenus et des fonctionnalités qui fidélisent.
+
+**Paiement réel**
+
+- [ ] Intégration RevenueCat (unifie Apple IAP + Google Play Billing)
+- [ ] Écran d'abonnement natif (Apple Pay / Google Pay)
+- [ ] Gestion des renouvellements, échecs de paiement et résiliations
+- [ ] Webhooks RevenueCat → mise à jour automatique du `plan` dans Supabase
+
+**IA — "Approfondir ce verset"**
+
+- [ ] Bouton "Approfondir ce verset" sur l'écran Aujourd'hui
+- [ ] Appel Claude API avec prompt spécialisé (contexte historique, sens théologique, application pratique)
+- [ ] Mise en cache des explications dans Supabase pour éviter les appels répétés
+- [ ] Nouvelle table :
+  ```sql
+  verse_explanations (
+    id SERIAL PRIMARY KEY,
+    verse_id INT → verses(id),
+    language TEXT,
+    content TEXT,
+    generated_at TIMESTAMP
+  )
+  ```
+
+**Notifications push**
+
+- [ ] Intégration Redis (file de tâches pour les notifications)
+- [ ] Notification quotidienne configurable (heure choisie par l'utilisateur)
+- [ ] Notification de rappel si le verset du jour n'a pas été lu
+- [ ] Notification de félicitations aux milestones de streak (7, 30, 100 jours)
+- [ ] Nouvelle colonne dans `users` : `notification_time TEXT`
+
+**Langues supplémentaires**
+
+- [ ] Espagnol (RVR1960 — domaine public)
+- [ ] Néerlandais (NBG51 — domaine public)
+- [ ] Ajout des colonnes `text_es` et `text_nl` dans la table `verses`
+- [ ] Mise à jour du script populate_db.py pour les nouvelles langues
+- [ ] Mise à jour du CHECK constraint dans `users.language`
+
+**Auth Email/Password**
+
+- [ ] Activation de l'auth Email/Password dans Supabase
+- [ ] Écran "mot de passe oublié"
+- [ ] Écran de création de compte par email
+
+**Améliorations Pointouch**
+
+- [ ] Export PDF du journal spirituel
+- [ ] Recherche dans les notes et versets épinglés
+- [ ] Statistiques de lecture détaillées (livres lus, jours actifs par mois)
+
+---
+
+### V3 — Communauté + Publication stores
+
+Objectif : ouvrir l'app à une dimension sociale sobre, publier sur les stores officiels et stabiliser pour une base d'utilisateurs réelle.
+
+**Publication App Store + Google Play**
+
+- [ ] Build de production via EAS Build (Expo Application Services)
+- [ ] Génération du certificat de signature Android (keystore)
+- [ ] Génération du certificat iOS (Apple Developer Program — 99$/an)
+- [ ] Soumission App Store Connect + révision Apple
+- [ ] Soumission Google Play Console + révision Google
+- [ ] Page store : screenshots, description FR/EN, icône finale
+
+**Groupes de lecture**
+
+- [ ] Section Communauté : groupes privés par lien d'invitation
+- [ ] Fil de lecture partagé entre membres d'un groupe
+- [ ] Commentaires publics sur les versets (likables)
+- [ ] Nouvelles tables :
+  ```sql
+  groups (
+    id SERIAL PRIMARY KEY,
+    name TEXT,
+    invite_code TEXT UNIQUE,
+    created_by UUID → users(id),
+    created_at TIMESTAMP
+  )
+  group_members (
+    id SERIAL PRIMARY KEY,
+    group_id INT → groups(id),
+    user_id UUID → users(id),
+    joined_at TIMESTAMP,
+    UNIQUE(group_id, user_id)
+  )
+  comments (
+    id SERIAL PRIMARY KEY,
+    user_id UUID → users(id),
+    verse_id INT → verses(id),
+    group_id INT → groups(id),
+    content TEXT,
+    created_at TIMESTAMP
+  )
+  comment_likes (
+    id SERIAL PRIMARY KEY,
+    user_id UUID → users(id),
+    comment_id INT → comments(id),
+    created_at TIMESTAMP,
+    UNIQUE(user_id, comment_id)
+  )
+  ```
+
+**Plans de lecture thématiques**
+
+- [ ] Plans alternatifs au parcours chronologique (ex: "La vie de Jésus", "Les Psaumes en 30 jours")
+- [ ] Nouvelle table `reading_plans` avec les versets dans l'ordre du plan
+- [ ] L'utilisateur peut switcher entre son parcours principal et un plan thématique
+
+**Améliorations techniques**
+
+- [ ] Cache Redis pour les versets populaires
+- [ ] Rate limiting sur les endpoints publics
+- [ ] Monitoring avec Sentry (erreurs frontend + backend)
+- [ ] Tests automatisés (pytest pour FastAPI, Jest pour React Native)
+- [ ] CI/CD avec GitHub Actions (lint + tests à chaque push)
 
 ---
 
