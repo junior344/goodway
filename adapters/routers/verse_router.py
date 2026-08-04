@@ -4,6 +4,7 @@ from adapters.repositories.supabase_user_repo import SupabaseUserRepository
 from infrastructure.auth import get_current_user_id
 from use_cases.get_chapter import GetChapter
 from use_cases.get_daily_verse import GetDailyVerse
+from use_cases.mark_verse_read import MarkVerseRead
 
 router = APIRouter()
 
@@ -20,3 +21,11 @@ def get_today_verse(user_id: str = Depends(get_current_user_id)):
 def get_chapter(chapter_id: int, user_id: str = Depends(get_current_user_id)):
     use_case = GetChapter(verse_repo=SupabaseVerseRepository())
     return use_case.execute(chapter_id)
+
+@router.post("/read")
+def mark_verse_read(user_id: str = Depends(get_current_user_id)):
+    use_case = MarkVerseRead(
+        user_repo=SupabaseUserRepository(),
+        verse_repo=SupabaseVerseRepository(),
+    )
+    return use_case.execute(user_id)

@@ -55,3 +55,32 @@ def test_get_chapter_returns_ordered_verses(monkeypatch, verse_factory):
     assert response.status_code == 200
     assert [v["id"] for v in response.json()] == [2, 1]
     mock_verse_repo.get_verses_by_chapter.assert_called_once_with(5)
+
+
+def test_mark_verse_read_without_token_is_rejected():
+    response = client.post("/verse/read")
+    assert response.status_code == 422
+
+
+def test_mark_verse_read_advances_progress_and_streak(monkeypatch, user_factory, verse_factory):
+    user = user_factory(id="user-1", current_streak=0, longest_streak=0, last_read_at=None)
+    v1 = verse_factory(id=1, number=1, global_order=1)
+    v2 = verse_factory(id=2, number=2, global_order=2)
+
+    mock_user_repo = MagicMock()
+    mock_user_repo.get_current_verse_id.return_value = 1
+    mock_user_repo.get_by_id.return_value = user
+
+    mock_verse_repo = MagicMock()
+    mock_verse_repo.get_verse_by_id.return_value = v1
+    mock_verse_repo.get_verse_by_global_order.return_value = v2
+
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseUserRepository", lambda: mock_user_repo)
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseVerseRepository", lambda: mock_verse_repo)
+
+    response = client.post("/verse/read", headers=auth_headers())
+
+    assert response.status_code == 200
+    assert response.json() == {"next_global_order": 2, "streak": {"current": 1, "longest": 1}}
+    mock_user_repo.update_progress.assert_called_once_with("user-1", 2)
+    mock_user_repo.update_streak.assert_called_once_with("user-1", 1, 1)

@@ -422,8 +422,8 @@ Le flow est entièrement géré par Supabase Auth :
 - [x] RLS sur pinned_verses et journal_entries
 - [ ] Vérification JWT Supabase (POST /auth/verify)
 - [ ] Endpoint verset du jour (GET /verse/today)
-- [ ] Logique de progression
-- [ ] Système de streak
+- [x] Logique de progression
+- [x] Système de streak
 - [ ] Vérification du plan (trial / premium / bloqué)
 - [x] Endpoint chapitre complet
 - [ ] Endpoints Pointouch (épinglés + journal)
