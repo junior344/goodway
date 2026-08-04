@@ -428,14 +428,14 @@ Objectif : une app qui tourne de bout en bout. Un utilisateur peut s'inscrire, c
 - [x] Trigger handle_new_user
 - [x] RLS sur pinned_verses et journal_entries
 - [x] Script de population DB (Midvash LSG + KJV — text_fr + text_en)
-- [ ] Vérification JWT Supabase (`POST /auth/verify`)
-- [ ] Endpoint verset du jour (`GET /verse/today`)
-- [ ] Logique de progression (`POST /verse/read`)
-- [ ] Logique de streak (calcul + mise à jour)
-- [ ] Vérification du plan (trial / premium / bloqué)
-- [ ] Endpoint chapitre complet (`GET /verse/chapter/{id}`)
-- [ ] Endpoints Pointouch (épinglés + journal)
-- [ ] Endpoints profil (`GET /user/me`, `PATCH /user/language`, `DELETE /user/me`)
+- [x] Vérification JWT Supabase (`POST /auth/verify`)
+- [x] Endpoint verset du jour (`GET /verse/today`)
+- [x] Logique de progression (`POST /verse/read`)
+- [x] Logique de streak (calcul + mise à jour)
+- [x] Vérification du plan (trial / premium / bloqué)
+- [x] Endpoint chapitre complet (`GET /verse/chapter/{id}`)
+- [x] Endpoints Pointouch (épinglés + journal)
+- [x] Endpoints profil (`GET /user/me`, `PATCH /user/language`, `DELETE /user/me`)
 
 **Frontend — Auth + Onboarding**
 
@@ -517,7 +517,7 @@ Objectif : transformer l'app en produit viable avec de vrais revenus et des fonc
 
 ---
 
-### V3 — Communauté + Publication stores
+### V3 — Pointouch avancé + Publication stores
 
 Objectif : ouvrir l'app à une dimension sociale sobre, publier sur les stores officiels et stabiliser pour une base d'utilisateurs réelle.
 
@@ -530,43 +530,13 @@ Objectif : ouvrir l'app à une dimension sociale sobre, publier sur les stores o
 - [ ] Soumission Google Play Console + révision Google
 - [ ] Page store : screenshots, description FR/EN, icône finale
 
-**Groupes de lecture**
+**Améliorations Pointouch (V3)**
 
-- [ ] Section Communauté : groupes privés par lien d'invitation
-- [ ] Fil de lecture partagé entre membres d'un groupe
-- [ ] Commentaires publics sur les versets (likables)
-- [ ] Nouvelles tables :
-  ```sql
-  groups (
-    id SERIAL PRIMARY KEY,
-    name TEXT,
-    invite_code TEXT UNIQUE,
-    created_by UUID → users(id),
-    created_at TIMESTAMP
-  )
-  group_members (
-    id SERIAL PRIMARY KEY,
-    group_id INT → groups(id),
-    user_id UUID → users(id),
-    joined_at TIMESTAMP,
-    UNIQUE(group_id, user_id)
-  )
-  comments (
-    id SERIAL PRIMARY KEY,
-    user_id UUID → users(id),
-    verse_id INT → verses(id),
-    group_id INT → groups(id),
-    content TEXT,
-    created_at TIMESTAMP
-  )
-  comment_likes (
-    id SERIAL PRIMARY KEY,
-    user_id UUID → users(id),
-    comment_id INT → comments(id),
-    created_at TIMESTAMP,
-    UNIQUE(user_id, comment_id)
-  )
-  ```
+- [ ] Export PDF du journal spirituel complet (résumé illustré du parcours)
+- [ ] Statistiques avancées : graphe de lecture par mois, livres complétés, record de streak
+- [ ] Recherche full-text dans les notes et versets épinglés
+- [ ] Rappels personnalisés liés aux versets épinglés ("Relis ce verset dans 7 jours")
+- [ ] Partage d'un verset épinglé ou d'une note (image générée, sans exposer le journal)
 
 **Plans de lecture thématiques**
 
