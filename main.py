@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from adapters.routers import verse_router, auth_router
+from adapters.routers import verse_router, auth_router, pointouch_router
 
 app = FastAPI(
     title="GoodWay API",
@@ -9,6 +9,7 @@ app = FastAPI(
 
 app.include_router(verse_router.router, prefix="/verse", tags=["Versets"])
 app.include_router(auth_router.router, prefix="/auth", tags=["Auth"])
+app.include_router(pointouch_router.router, prefix="/pointouch", tags=["Pointouch"])
 
 @app.get("/")
 def root():

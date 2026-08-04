@@ -157,17 +157,17 @@ def populate_books_and_chapters(supabase: Client, bible_data: dict[str, Any]):
 
 # ─── Étape 2 : versets (une ligne par verset, text_fr + text_en) ────────────
 
-def populate_verses(supabase: Client, fr_data: dict, en_data: dict, book_id_map: dict):
+def populate_verses(supabase: Client, fr_data: dict, en_data: dict, book_id_map: dict[str, int]):
     print("\n[2/3] Population des versets (FR + EN)...")
 
     # Récupération du mapping chapter_id
-    chapters_in_db = fetch_all(supabase, "chapters", "id, book_id, number")
-    chapter_id_map = {
-        (c["book_id"], c["number"]): c["id"]
+    chapters_in_db = cast(list[dict[str, Any]], fetch_all(supabase, "chapters", "id, book_id, number"))
+    chapter_id_map: dict[tuple[int, int], int] = {
+        (int(c["book_id"]), int(c["number"])): int(c["id"])
         for c in chapters_in_db
     }
 
-    verses_to_insert = []
+    verses_to_insert: list[dict[str, Any]] = []
     global_order = 0
 
     # On parcourt dans l'ordre canonique pour garantir le global_order
