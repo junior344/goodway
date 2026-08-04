@@ -1,10 +1,26 @@
 from abc import ABC, abstractmethod
+from typing import Optional
 from domain.entities.user import User
 
 class IUserRepository(ABC):
 
     @abstractmethod
     def get_by_id(self, user_id: str) -> User:
+        pass
+
+    @abstractmethod
+    def find_by_id(self, user_id: str) -> Optional[User]:
+        pass
+
+    @abstractmethod
+    def create(
+        self,
+        user_id: str,
+        email: str,
+        name: Optional[str],
+        avatar_url: Optional[str],
+        language: str,
+    ) -> User:
         pass
 
     @abstractmethod

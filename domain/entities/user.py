@@ -6,6 +6,8 @@ from typing import Optional
 class User:
     id: str
     email: str
+    name: Optional[str]
+    avatar_url: Optional[str]
     language: str
     plan: str
     trial_started_at: Optional[datetime]
@@ -13,3 +15,5 @@ class User:
     current_streak: int
     longest_streak: int
     last_read_at: Optional[datetime]
+    created_at: Optional[datetime]
+    deleted_at: Optional[datetime]

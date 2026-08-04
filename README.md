@@ -12,7 +12,8 @@
 | API | FastAPI (Python 3.12) |
 | Base de données | Supabase (PostgreSQL + Auth + RLS) |
 | Architecture | Clean Architecture |
-| Données bibliques | Midvash bible-data (domaine public) — LSG (FR) + KJV (EN) |
+| Auth | Supabase Auth — Google OAuth uniquement |
+| Données bibliques | Midvash bible-data (domaine public) — LSG 1910 (FR) + KJV 1769 (EN) |
 
 ---
 
@@ -64,7 +65,7 @@ goodway-backend/
 │   ├── get_daily_verse.py         # Récupérer le verset du jour
 │   ├── update_streak.py           # Mettre à jour le streak
 │   ├── check_plan.py              # Vérifier le statut d'abonnement
-│   └── advance_progress.py       # Passer au verset suivant
+│   └── advance_progress.py        # Passer au verset suivant
 │
 ├── adapters/
 │   ├── repositories/
@@ -72,7 +73,8 @@ goodway-backend/
 │   │   └── supabase_user_repo.py  # IUserRepository → Supabase
 │   └── routers/
 │       ├── verse_router.py        # GET /verse/today, GET /verse/chapter
-│       └── auth_router.py         # POST /auth/verify
+│       ├── auth_router.py         # POST /auth/verify
+│       └── pointouch_router.py    # GET/POST /pointouch/pins, /pointouch/journal
 │
 ├── infrastructure/
 │   ├── supabase_client.py         # Initialisation client Supabase
@@ -111,13 +113,13 @@ chapters (
   UNIQUE(book_id, number)
 )
 
--- Versets (31 102 lignes, une par verset)
+-- Versets (31 102 lignes — text_fr et text_en sur la même ligne)
 verses (
   id SERIAL PRIMARY KEY,
   chapter_id INT → chapters(id),
   number INT,
-  text_fr TEXT,
-  text_en TEXT,
+  text_fr TEXT,               -- Louis Segond 1910
+  text_en TEXT,               -- King James Version 1769
   global_order INT,           -- 1 à 31102, position absolue dans la Bible
   UNIQUE(chapter_id, number)
 )
@@ -128,7 +130,7 @@ public.users (
   email TEXT,
   name TEXT,
   avatar_url TEXT,
-  language TEXT,              -- 'fr' | 'en', détecté depuis le système
+  language TEXT,              -- 'fr' | 'en', détecté depuis le système (expo-localization)
   plan TEXT,                  -- 'trial' | 'premium' | 'free'
   trial_started_at TIMESTAMP,
   plan_expires_at TIMESTAMP,
@@ -147,6 +149,34 @@ user_progress (
   start_verse_id INT → verses(id),
   started_at TIMESTAMP DEFAULT NOW()
 )
+
+-- Versets épinglés par l'utilisateur (section Pointouch)
+pinned_verses (
+  id SERIAL PRIMARY KEY,
+  user_id UUID → users(id),
+  verse_id INT → verses(id),
+  pinned_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(user_id, verse_id)   -- un verset épinglé une seule fois par user
+)
+
+-- Notes personnelles par verset (section Pointouch)
+journal_entries (
+  id SERIAL PRIMARY KEY,
+  user_id UUID → users(id),
+  verse_id INT → verses(id),
+  content TEXT,
+  created_at TIMESTAMP DEFAULT NOW()
+)
+```
+
+### Relations
+
+```
+books → chapters → verses
+                      ↓
+users → user_progress    (où j'en suis)
+users → pinned_verses    (mes versets épinglés)
+users → journal_entries  (mes notes personnelles)
 ```
 
 ---
@@ -161,15 +191,48 @@ bloqué        → tout autre cas → paywall dans l'app
 
 ---
 
-## Endpoints principaux
+## Logique de streak
+
+```
+last_read_at est NULL        → new_streak = 1 (premier jour)
+diff(aujourd'hui, last_read_at) = 0 → déjà lu aujourd'hui, rien ne change
+diff(aujourd'hui, last_read_at) = 1 → new_streak = current_streak + 1
+diff(aujourd'hui, last_read_at) > 1 → new_streak = 1 (série cassée)
+```
+
+---
+
+## Logique de langue
+
+La langue est détectée automatiquement depuis le système au premier lancement via `expo-localization` :
+
+```javascript
+const lang = Localization.locale.startsWith('fr') ? 'fr' : 'en';
+```
+
+- Si la langue système commence par `fr` → `language = 'fr'` → `text_fr` affiché
+- Sinon → `language = 'en'` → `text_en` affiché
+- L'utilisateur peut changer manuellement depuis son profil
+
+---
+
+## Endpoints
 
 | Méthode | Route | Description |
 |---|---|---|
+| `POST` | `/auth/verify` | Vérifie le JWT Supabase |
 | `GET` | `/verse/today` | Verset du jour selon la progression + langue |
 | `GET` | `/verse/chapter/{chapter_id}` | Tous les versets d'un chapitre |
-| `POST` | `/verse/read` | Marquer le verset comme lu (avance la progression) |
+| `POST` | `/verse/read` | Marquer le verset comme lu (avance la progression + streak) |
 | `GET` | `/user/me` | Profil et statut d'abonnement |
-| `POST` | `/auth/verify` | Vérifie le JWT Supabase |
+| `PATCH` | `/user/language` | Changer la langue de l'utilisateur |
+| `GET` | `/user/streak` | Données de streak actuelles |
+| `DELETE` | `/user/me` | Soft delete du compte (RGPD) |
+| `POST` | `/pointouch/pin` | Épingler un verset |
+| `DELETE` | `/pointouch/pin/{verse_id}` | Désépingler un verset |
+| `GET` | `/pointouch/pins` | Liste des versets épinglés |
+| `POST` | `/pointouch/journal` | Créer une note de journal |
+| `GET` | `/pointouch/journal` | Liste des entrées de journal |
 
 ---
 
@@ -265,6 +328,22 @@ CREATE TABLE user_progress (
   started_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE pinned_verses (
+  id SERIAL PRIMARY KEY,
+  user_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+  verse_id INT REFERENCES verses(id) ON DELETE CASCADE,
+  pinned_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE(user_id, verse_id)
+);
+
+CREATE TABLE journal_entries (
+  id SERIAL PRIMARY KEY,
+  user_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+  verse_id INT REFERENCES verses(id) ON DELETE CASCADE,
+  content TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Trigger : créer automatiquement un profil public.users à l'inscription
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
@@ -283,6 +362,15 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- RLS : chaque utilisateur ne voit que ses propres données
+ALTER TABLE pinned_verses ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "user sees own pins" ON pinned_verses
+  USING (auth.uid() = user_id);
+
+ALTER TABLE journal_entries ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "user sees own journal" ON journal_entries
+  USING (auth.uid() = user_id);
 ```
 
 ### 5. Peupler la base de données
@@ -291,13 +379,13 @@ CREATE TRIGGER on_auth_user_created
 python scripts/populate_db.py
 ```
 
-Ce script télécharge les 31 102 versets depuis Midvash (LSG en français + KJV en anglais) et les insère dans Supabase. **À lancer une seule fois.**
+Ce script télécharge les 31 102 versets depuis Midvash (LSG 1910 en français + KJV 1769 en anglais) et insère `text_fr` et `text_en` sur chaque ligne. **À lancer une seule fois.**
 
 Résultat attendu :
 ```
 ✅ 66 livres
 ✅ 1189 chapitres
-✅ ~31 102 versets (text_fr + text_en)
+✅ 31 102 versets (text_fr + text_en par ligne)
 ```
 
 ### 6. Lancer l'API
@@ -311,15 +399,34 @@ Documentation Swagger : `http://localhost:8000/docs`
 
 ---
 
+## Authentification
+
+**Google OAuth uniquement** (pas d'email/password en V1).
+
+Le flow est entièrement géré par Supabase Auth :
+1. L'app mobile déclenche `supabase.auth.signInWithOAuth({ provider: 'google' })`
+2. Supabase gère le redirect OAuth et retourne un JWT
+3. FastAPI vérifie ce JWT sur chaque requête protégée via `POST /auth/verify`
+4. Le trigger `handle_new_user` crée automatiquement la ligne dans `public.users`
+
+> La configuration Google Cloud (Client ID + SHA-1) est à faire lors du développement du frontend React Native.
+
+---
+
 ## Roadmap V1
 
-- [x] Script de population DB (Midvash LSG + KJV)
-- [ ] Authentification JWT (Google OAuth + Email)
-- [ ] Endpoint verset du jour
+- [x] Structure Clean Architecture
+- [x] Script de population DB (Midvash LSG + KJV — text_fr + text_en)
+- [x] Tables Supabase créées (books, chapters, verses, users, user_progress, pinned_verses, journal_entries)
+- [x] Trigger handle_new_user
+- [x] RLS sur pinned_verses et journal_entries
+- [ ] Vérification JWT Supabase (POST /auth/verify)
+- [ ] Endpoint verset du jour (GET /verse/today)
 - [ ] Logique de progression
 - [ ] Système de streak
 - [ ] Vérification du plan (trial / premium / bloqué)
 - [ ] Endpoint chapitre complet
+- [ ] Endpoints Pointouch (épinglés + journal)
 
 ---
 

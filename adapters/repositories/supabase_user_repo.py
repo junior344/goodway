@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from domain.entities.user import User
 from domain.repositories.user_repository import IUserRepository
@@ -18,6 +18,24 @@ def _parse_int(value: object) -> int:
     raise ValueError(f"Valeur entière invalide: {value!r}")
 
 
+def _to_user(data: Dict[str, Any]) -> User:
+    return User(
+        id=str(data["id"]),
+        email=str(data["email"]),
+        name=data.get("name"),
+        avatar_url=data.get("avatar_url"),
+        language=str(data["language"]),
+        plan=str(data["plan"]),
+        trial_started_at=_parse_datetime(data.get("trial_started_at")),
+        plan_expires_at=_parse_datetime(data.get("plan_expires_at")),
+        current_streak=_parse_int(data["current_streak"]),
+        longest_streak=_parse_int(data["longest_streak"]),
+        last_read_at=_parse_datetime(data.get("last_read_at")),
+        created_at=_parse_datetime(data.get("created_at")),
+        deleted_at=_parse_datetime(data.get("deleted_at")),
+    )
+
+
 class SupabaseUserRepository(IUserRepository):
 
     def get_by_id(self, user_id: str) -> User:
@@ -32,17 +50,50 @@ class SupabaseUserRepository(IUserRepository):
         )
         if not isinstance(data, dict):
             raise ValueError(f"Utilisateur introuvable: {user_id}")
-        return User(
-            id=str(data["id"]),
-            email=str(data["email"]),
-            language=str(data["language"]),
-            plan=str(data["plan"]),
-            trial_started_at=_parse_datetime(data.get("trial_started_at")),
-            plan_expires_at=_parse_datetime(data.get("plan_expires_at")),
-            current_streak=_parse_int(data["current_streak"]),
-            longest_streak=_parse_int(data["longest_streak"]),
-            last_read_at=_parse_datetime(data.get("last_read_at")),
+        return _to_user(data)
+
+    def find_by_id(self, user_id: str) -> Optional[User]:
+        supabase = get_supabase()
+        data = (
+            supabase.table("users")
+            .select("*")
+            .eq("id", user_id)
+            .maybe_single()
+            .execute()
+            .data
         )
+        if not isinstance(data, dict):
+            return None
+        return _to_user(data)
+
+    def create(
+        self,
+        user_id: str,
+        email: str,
+        name: Optional[str],
+        avatar_url: Optional[str],
+        language: str,
+    ) -> User:
+        supabase = get_supabase()
+        data = (
+            supabase.table("users")
+            .insert({
+                "id": user_id,
+                "email": email,
+                "name": name,
+                "avatar_url": avatar_url,
+                "language": language,
+                "plan": "trial",
+                "trial_started_at": datetime.now(timezone.utc).isoformat(),
+                "current_streak": 0,
+                "longest_streak": 0,
+            })
+            .execute()
+            .data
+        )
+        if not data or not isinstance(data[0], dict):
+            raise ValueError(f"Échec de la création de l'utilisateur: {user_id}")
+        return _to_user(data[0])
 
     def update_streak(self, user_id: str, current: int, longest: int) -> None:
         supabase = get_supabase()
