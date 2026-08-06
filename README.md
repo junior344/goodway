@@ -230,8 +230,8 @@ const lang = Localization.locale.startsWith('fr') ? 'fr' : 'en';
 | `PATCH` | `/user/language` | Changer la langue de l'utilisateur |
 | `GET` | `/user/streak` | Données de streak actuelles |
 | `DELETE` | `/user/me` | Soft delete du compte (RGPD) |
-| `POST` | `/pointouch/pin` | Épingler un verset |
-| `DELETE` | `/pointouch/pin/{verse_id}` | Désépingler un verset |
+| `POST` | `/pointouch/pins` | Épingler un verset |
+| `DELETE` | `/pointouch/pins/{verse_id}` | Désépingler un verset |
 | `GET` | `/pointouch/pins` | Liste des versets épinglés |
 | `POST` | `/pointouch/journal` | Créer une note de journal |
 | `GET` | `/pointouch/journal` | Liste des entrées de journal |
@@ -393,11 +393,15 @@ Résultat attendu :
 ### 6. Lancer l'API
 
 ```bash
-uvicorn main:app --reload
+uvicorn main:app --reload --host 0.0.0.0
 ```
 
-L'API est disponible sur `http://localhost:8000`.  
+`--host 0.0.0.0` est nécessaire pour que l'app mobile (Expo Go / dev client) sur un téléphone physique puisse joindre l'API via l'IP locale de la machine (ex: `http://192.168.x.x:8000`) — sans ça, uvicorn n'écoute que sur `127.0.0.1` et seul le simulateur/l'émulateur sur la même machine peut s'y connecter.
+
+L'API est disponible sur `http://localhost:8000` (et `http://<ton-ip-locale>:8000` depuis un autre appareil du même réseau).  
 Documentation Swagger : `http://localhost:8000/docs`
+
+> Dans `goodway-app/.env`, `EXPO_PUBLIC_API_URL` doit pointer vers cette même IP locale (ex: `http://192.168.x.x:8000`), pas `localhost` — depuis le téléphone, `localhost` désignerait le téléphone lui-même, pas ta machine.
 
 ---
 
