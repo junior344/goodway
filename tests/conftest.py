@@ -1,15 +1,21 @@
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 
 from domain.entities.user import User
 from domain.entities.verse import Verse
-from infrastructure.settings import settings
+from infrastructure import auth as auth_module
+from tests.jwt_test_utils import TEST_PUBLIC_KEY
 
 
 @pytest.fixture(autouse=True)
-def _fixed_jwt_secret(monkeypatch):
-    monkeypatch.setattr(settings, "supabase_jwt_secret", "test-secret-key-for-unit-tests-only")
+def _fake_jwks(monkeypatch):
+    monkeypatch.setattr(
+        auth_module._jwks_client,
+        "get_signing_key_from_jwt",
+        lambda token: SimpleNamespace(key=TEST_PUBLIC_KEY),
+    )
 
 
 def make_user(**overrides) -> User:

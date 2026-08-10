@@ -5,13 +5,18 @@ from fastapi import Depends, Header, HTTPException, status
 
 from infrastructure.settings import settings
 
+# Supabase signe les tokens avec une paire de clés asymétrique (ES256), pas un
+# secret partagé HS256 : la clé publique se récupère via son endpoint JWKS.
+_jwks_client = jwt.PyJWKClient(f"{settings.supabase_url}/auth/v1/.well-known/jwks.json")
+
 
 def decode_supabase_jwt(token: str) -> Dict[str, Any]:
     try:
+        signing_key = _jwks_client.get_signing_key_from_jwt(token)
         return jwt.decode(
             token,
-            settings.supabase_jwt_secret,
-            algorithms=["HS256"],
+            signing_key.key,
+            algorithms=["ES256"],
             audience="authenticated",
         )
     except jwt.PyJWTError as exc:

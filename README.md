@@ -12,7 +12,7 @@
 | API | FastAPI (Python 3.12) |
 | Base de données | Supabase (PostgreSQL + Auth + RLS) |
 | Architecture | Clean Architecture |
-| Auth | Supabase Auth — Google OAuth uniquement |
+| Auth | Supabase Auth — Google OAuth + Email/Password |
 | Données bibliques | Midvash bible-data (domaine public) — LSG 1910 (FR) + KJV 1769 (EN) |
 | Paiement (V2) | RevenueCat — Apple IAP + Google Play Billing |
 | Cache (V2) | Redis — notifications push + rate limiting |
@@ -407,15 +407,15 @@ Documentation Swagger : `http://localhost:8000/docs`
 
 ## Authentification
 
-**Google OAuth uniquement** (pas d'email/password en V1).
+**Google OAuth (natif) + Email/Password.**
 
-Le flow est entièrement géré par Supabase Auth :
-1. L'app mobile déclenche `supabase.auth.signInWithOAuth({ provider: 'google' })`
-2. Supabase gère le redirect OAuth et retourne un JWT
-3. FastAPI vérifie ce JWT sur chaque requête protégée via `POST /auth/verify`
-4. Le trigger `handle_new_user` crée automatiquement la ligne dans `public.users`
+Le flow est entièrement géré par Supabase Auth, `POST /auth/verify` est agnostique du provider (`use_cases/verify_auth.py` ne lit que `sub`/`email`/`user_metadata` du JWT) :
+1. L'app mobile obtient une session Supabase — soit via `signInWithIdToken({ provider: 'google', token })` (idToken natif Google), soit via `signInWithPassword` / `signUp` (email/password)
+2. FastAPI vérifie le JWT de cette session sur chaque requête protégée via `POST /auth/verify`
+3. Le trigger `handle_new_user` (et, en filet de sécurité, `VerifyAuth.execute`) crée automatiquement la ligne dans `public.users`
 
 > La configuration Google Cloud (Client ID + SHA-1 Android) est à faire lors du développement du frontend React Native.
+> Le provider Email doit être activé dans Supabase Dashboard → Authentication → Providers → Email (actif par défaut sur un nouveau projet). Le mot de passe n'est jamais stocké ni vu par `goodway-backend` : Supabase le gère entièrement dans son schéma interne `auth.users`.
 
 ---
 
@@ -509,9 +509,9 @@ Objectif : transformer l'app en produit viable avec de vrais revenus et des fonc
 
 **Auth Email/Password**
 
-- [ ] Activation de l'auth Email/Password dans Supabase
+- [x] Activation de l'auth Email/Password dans Supabase (à vérifier côté Dashboard si désactivée manuellement — actif par défaut)
 - [ ] Écran "mot de passe oublié"
-- [ ] Écran de création de compte par email
+- [x] Écran de création de compte par email (frontend, `app/(auth)/email.tsx`)
 
 **Améliorations Pointouch**
 
