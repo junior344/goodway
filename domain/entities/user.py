@@ -9,6 +9,7 @@ class User:
     name: Optional[str]
     avatar_url: Optional[str]
     language: str
+    level: Optional[str]
     plan: str
     trial_started_at: Optional[datetime]
     plan_expires_at: Optional[datetime]

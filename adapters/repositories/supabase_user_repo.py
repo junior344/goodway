@@ -25,6 +25,7 @@ def _to_user(data: Dict[str, Any]) -> User:
         name=data.get("name"),
         avatar_url=data.get("avatar_url"),
         language=str(data["language"]),
+        level=data.get("level"),
         plan=str(data["plan"]),
         trial_started_at=_parse_datetime(data.get("trial_started_at")),
         plan_expires_at=_parse_datetime(data.get("plan_expires_at")),
@@ -94,6 +95,21 @@ class SupabaseUserRepository(IUserRepository):
         if not data or not isinstance(data[0], dict):
             raise ValueError(f"Échec de la création de l'utilisateur: {user_id}")
         return _to_user(data[0])
+
+    def create_progress(self, user_id: str, start_verse_id: int) -> None:
+        supabase = get_supabase()
+        supabase.table("user_progress").upsert({
+            "user_id": user_id,
+            "start_verse_id": start_verse_id,
+            "current_verse_id": start_verse_id,
+            "started_at": datetime.now(timezone.utc).isoformat(),
+        }, on_conflict="user_id").execute()
+
+    def update_level(self, user_id: str, level: str) -> None:
+        supabase = get_supabase()
+        supabase.table("users").update({
+            "level": level
+        }).eq("id", user_id).execute()
 
     def update_streak(self, user_id: str, current: int, longest: int) -> None:
         supabase = get_supabase()

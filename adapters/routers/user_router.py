@@ -3,11 +3,13 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from adapters.repositories.supabase_book_repo import SupabaseBookRepository
 from adapters.repositories.supabase_user_repo import SupabaseUserRepository
 from infrastructure.auth import get_current_user_id
 from use_cases.delete_account import DeleteAccount
 from use_cases.get_streak import GetStreak
 from use_cases.get_user_profile import GetUserProfile
+from use_cases.start_onboarding import StartOnboarding
 from use_cases.update_language import UpdateLanguage
 
 router = APIRouter()
@@ -15,6 +17,11 @@ router = APIRouter()
 
 class UpdateLanguageRequest(BaseModel):
     language: Literal["fr", "en"]
+
+
+class StartOnboardingRequest(BaseModel):
+    level: Literal["never", "some", "regular"]
+    book_id: int
 
 
 @router.get("/me")
@@ -33,6 +40,13 @@ def update_language(request: UpdateLanguageRequest, user_id: str = Depends(get_c
 def get_streak(user_id: str = Depends(get_current_user_id)):
     use_case = GetStreak(user_repo=SupabaseUserRepository())
     return use_case.execute(user_id)
+
+
+@router.post("/onboarding")
+def start_onboarding(request: StartOnboardingRequest, user_id: str = Depends(get_current_user_id)):
+    use_case = StartOnboarding(user_repo=SupabaseUserRepository(), book_repo=SupabaseBookRepository())
+    use_case.execute(user_id, request.level, request.book_id)
+    return {"status": "ok"}
 
 
 @router.delete("/me")

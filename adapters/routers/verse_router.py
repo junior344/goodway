@@ -1,4 +1,7 @@
+from dataclasses import asdict
+
 from fastapi import APIRouter, Depends
+from adapters.repositories.supabase_book_repo import SupabaseBookRepository
 from adapters.repositories.supabase_verse_repo import SupabaseVerseRepository
 from adapters.repositories.supabase_user_repo import SupabaseUserRepository
 from infrastructure.auth import get_current_user_id
@@ -15,12 +18,15 @@ def get_today_verse(user_id: str = Depends(get_current_user_id)):
         user_repo=SupabaseUserRepository()
     )
     verse = use_case.execute(user_id)
-    return verse
+    reference = SupabaseBookRepository().get_reference(verse.chapter_id)
+    return {**asdict(verse), **reference}
 
 @router.get("/chapter/{chapter_id}")
 def get_chapter(chapter_id: int, user_id: str = Depends(get_current_user_id)):
     use_case = GetChapter(verse_repo=SupabaseVerseRepository())
-    return use_case.execute(chapter_id)
+    verses = use_case.execute(chapter_id)
+    reference = SupabaseBookRepository().get_reference(chapter_id)
+    return {"verses": [asdict(v) for v in verses], **reference}
 
 @router.post("/read")
 def mark_verse_read(user_id: str = Depends(get_current_user_id)):

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from domain.entities.book import Book
 from domain.entities.user import User
 from domain.entities.verse import Verse
 from infrastructure import auth as auth_module
@@ -25,6 +26,7 @@ def make_user(**overrides) -> User:
         name="Jean Dupont",
         avatar_url=None,
         language="fr",
+        level=None,
         plan="trial",
         trial_started_at=datetime.now(timezone.utc) - timedelta(days=1),
         plan_expires_at=None,
@@ -56,6 +58,23 @@ def user_factory():
     return make_user
 
 
+def make_book(**overrides) -> Book:
+    defaults = dict(
+        id=1,
+        name_fr="Genèse",
+        name_en="Genesis",
+        testament="old",
+        order_index=1,
+    )
+    defaults.update(overrides)
+    return Book(**defaults)
+
+
 @pytest.fixture
 def verse_factory():
     return make_verse
+
+
+@pytest.fixture
+def book_factory():
+    return make_book

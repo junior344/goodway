@@ -60,6 +60,36 @@ def test_get_streak_uses_authenticated_user(monkeypatch, user_factory):
     assert response.json() == {"current": 3, "longest": 5, "last_read_at": None}
 
 
+def test_start_onboarding_creates_progress_and_sets_level(monkeypatch, verse_factory):
+    verse = verse_factory(id=100)
+    mock_user_repo = MagicMock()
+    mock_book_repo = MagicMock()
+    mock_book_repo.get_first_verse.return_value = verse
+    monkeypatch.setattr("adapters.routers.user_router.SupabaseUserRepository", lambda: mock_user_repo)
+    monkeypatch.setattr("adapters.routers.user_router.SupabaseBookRepository", lambda: mock_book_repo)
+
+    response = client.post(
+        "/user/onboarding",
+        json={"level": "regular", "book_id": 1},
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+    mock_book_repo.get_first_verse.assert_called_once_with(1)
+    mock_user_repo.create_progress.assert_called_once_with("user-1", 100)
+    mock_user_repo.update_level.assert_called_once_with("user-1", "regular")
+
+
+def test_start_onboarding_rejects_unknown_level():
+    response = client.post(
+        "/user/onboarding",
+        json={"level": "beginner", "book_id": 1},
+        headers=auth_headers(),
+    )
+    assert response.status_code == 422
+
+
 def test_delete_me_uses_authenticated_user(monkeypatch):
     mock_repo = MagicMock()
     monkeypatch.setattr("adapters.routers.user_router.SupabaseUserRepository", lambda: mock_repo)

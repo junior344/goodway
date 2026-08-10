@@ -36,7 +36,15 @@ class IUserRepository(ABC):
         pass
 
     @abstractmethod
+    def create_progress(self, user_id: str, start_verse_id: int) -> None:
+        pass
+
+    @abstractmethod
     def update_language(self, user_id: str, language: str) -> None:
+        pass
+
+    @abstractmethod
+    def update_level(self, user_id: str, level: str) -> None:
         pass
 
     @abstractmethod

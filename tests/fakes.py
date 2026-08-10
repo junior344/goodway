@@ -2,10 +2,12 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
+from domain.entities.book import Book
 from domain.entities.journal_entry import JournalEntry
 from domain.entities.pinned_verse import PinnedVerse
 from domain.entities.user import User
 from domain.entities.verse import Verse
+from domain.repositories.book_repository import IBookRepository
 from domain.repositories.journal_entry_repository import IJournalEntryRepository
 from domain.repositories.pinned_verse_repository import IPinnedVerseRepository
 from domain.repositories.user_repository import IUserRepository
@@ -36,6 +38,8 @@ class FakeUserRepository(IUserRepository):
         self._progress: Dict[str, int] = {}
         self.created_calls: List[dict] = []
         self.update_streak_calls: List[Tuple[str, int, int]] = []
+        self.create_progress_calls: List[Tuple[str, int]] = []
+        self.update_level_calls: List[Tuple[str, str]] = []
 
     def get_by_id(self, user_id: str) -> User:
         if user_id not in self._users:
@@ -59,6 +63,7 @@ class FakeUserRepository(IUserRepository):
             name=name,
             avatar_url=avatar_url,
             language=language,
+            level=None,
             plan="trial",
             trial_started_at=datetime.now(timezone.utc),
             plan_expires_at=None,
@@ -89,12 +94,21 @@ class FakeUserRepository(IUserRepository):
     def update_progress(self, user_id: str, verse_id: int) -> None:
         self._progress[user_id] = verse_id
 
+    def create_progress(self, user_id: str, start_verse_id: int) -> None:
+        self.create_progress_calls.append((user_id, start_verse_id))
+        self._progress[user_id] = start_verse_id
+
     def set_current_verse(self, user_id: str, verse_id: int) -> None:
         self._progress[user_id] = verse_id
 
     def update_language(self, user_id: str, language: str) -> None:
         user = self._users[user_id]
         self._users[user_id] = replace(user, language=language)
+
+    def update_level(self, user_id: str, level: str) -> None:
+        self.update_level_calls.append((user_id, level))
+        user = self._users[user_id]
+        self._users[user_id] = replace(user, level=level)
 
     def soft_delete(self, user_id: str) -> None:
         user = self._users[user_id]
@@ -144,3 +158,22 @@ class FakeJournalEntryRepository(IJournalEntryRepository):
 
     def list_by_user(self, user_id: str) -> List[JournalEntry]:
         return [e for e in self._entries if e.user_id == user_id]
+
+
+class FakeBookRepository(IBookRepository):
+    def __init__(self, books: List[Book], first_verses: Optional[Dict[int, Verse]] = None, references: Optional[Dict[int, dict]] = None):
+        self._books = {b.id: b for b in books}
+        self._first_verses = dict(first_verses or {})
+        self._references = dict(references or {})
+
+    def list_books(self) -> List[Book]:
+        return sorted(self._books.values(), key=lambda b: b.order_index)
+
+    def get_by_id(self, book_id: int) -> Book:
+        return self._books[book_id]
+
+    def get_first_verse(self, book_id: int) -> Verse:
+        return self._first_verses[book_id]
+
+    def get_reference(self, chapter_id: int) -> dict:
+        return self._references[chapter_id]

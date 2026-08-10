@@ -19,21 +19,32 @@ def test_get_today_verse_with_invalid_token_is_unauthorized():
 
 
 def test_get_today_verse_returns_current_verse(monkeypatch, verse_factory):
-    verse = verse_factory(id=42, number=16, global_order=100)
+    verse = verse_factory(id=42, chapter_id=5, number=16, global_order=100)
 
     mock_user_repo = MagicMock()
     mock_user_repo.get_current_verse_id.return_value = 42
     mock_verse_repo = MagicMock()
     mock_verse_repo.get_verse_by_id.return_value = verse
+    mock_book_repo = MagicMock()
+    mock_book_repo.get_reference.return_value = {
+        "book_name_fr": "Jean",
+        "book_name_en": "John",
+        "chapter_number": 3,
+    }
 
     monkeypatch.setattr("adapters.routers.verse_router.SupabaseUserRepository", lambda: mock_user_repo)
     monkeypatch.setattr("adapters.routers.verse_router.SupabaseVerseRepository", lambda: mock_verse_repo)
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseBookRepository", lambda: mock_book_repo)
 
     response = client.get("/verse/today", headers=auth_headers())
 
     assert response.status_code == 200
-    assert response.json()["id"] == 42
+    body = response.json()
+    assert body["id"] == 42
+    assert body["book_name_fr"] == "Jean"
+    assert body["chapter_number"] == 3
     mock_user_repo.get_current_verse_id.assert_called_once_with("user-1")
+    mock_book_repo.get_reference.assert_called_once_with(5)
 
 
 def test_get_chapter_without_token_is_rejected():
@@ -47,14 +58,25 @@ def test_get_chapter_returns_ordered_verses(monkeypatch, verse_factory):
 
     mock_verse_repo = MagicMock()
     mock_verse_repo.get_verses_by_chapter.return_value = [v1, v2]
+    mock_book_repo = MagicMock()
+    mock_book_repo.get_reference.return_value = {
+        "book_name_fr": "Jean",
+        "book_name_en": "John",
+        "chapter_number": 3,
+    }
 
     monkeypatch.setattr("adapters.routers.verse_router.SupabaseVerseRepository", lambda: mock_verse_repo)
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseBookRepository", lambda: mock_book_repo)
 
     response = client.get("/verse/chapter/5", headers=auth_headers())
 
     assert response.status_code == 200
-    assert [v["id"] for v in response.json()] == [2, 1]
+    body = response.json()
+    assert [v["id"] for v in body["verses"]] == [2, 1]
+    assert body["book_name_fr"] == "Jean"
+    assert body["chapter_number"] == 3
     mock_verse_repo.get_verses_by_chapter.assert_called_once_with(5)
+    mock_book_repo.get_reference.assert_called_once_with(5)
 
 
 def test_mark_verse_read_without_token_is_rejected():
