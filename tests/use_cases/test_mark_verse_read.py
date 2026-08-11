@@ -20,5 +20,7 @@ def test_advances_progress_and_updates_streak(user_factory, verse_factory):
 
     result = MarkVerseRead(user_repo=user_repo, verse_repo=verse_repo).execute(user.id)
 
-    assert result == {"next_global_order": 2, "streak": {"current": 4, "longest": 5}}
+    assert result["next_global_order"] == 2
+    assert result["streak"] == {"current": 4, "longest": 5}
+    assert result["verse"] == v2
     assert user_repo.get_current_verse_id(user.id) == v2.id

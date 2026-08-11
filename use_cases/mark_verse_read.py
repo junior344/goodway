@@ -12,6 +12,6 @@ class MarkVerseRead:
         self.update_streak = UpdateStreak(user_repo=user_repo)
 
     def execute(self, user_id: str) -> Dict[str, Any]:
-        next_global_order = self.advance_progress.execute(user_id)
+        next_verse = self.advance_progress.execute(user_id)
         streak = self.update_streak.execute(user_id)
-        return {"next_global_order": next_global_order, "streak": streak}
+        return {"next_global_order": next_verse.global_order, "streak": streak, "verse": next_verse}

@@ -1,3 +1,4 @@
+from domain.entities.verse import Verse
 from domain.repositories.user_repository import IUserRepository
 from domain.repositories.verse_repository import IVerseRepository
 
@@ -8,7 +9,7 @@ class AdvanceProgress:
         self.user_repo = user_repo
         self.verse_repo = verse_repo
 
-    def execute(self, user_id: str) -> int:
+    def execute(self, user_id: str) -> Verse:
         current_verse_id = self.user_repo.get_current_verse_id(user_id)
         current_verse = self.verse_repo.get_verse_by_id(current_verse_id)
 
@@ -16,4 +17,4 @@ class AdvanceProgress:
         next_verse = self.verse_repo.get_verse_by_global_order(next_global_order)
 
         self.user_repo.update_progress(user_id, next_verse.id)
-        return next_global_order
+        return next_verse

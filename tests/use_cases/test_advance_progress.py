@@ -13,9 +13,9 @@ def test_advances_to_next_verse(verse_factory):
     user_repo.set_current_verse("user-1", v1.id)
     verse_repo = FakeVerseRepository([v1, v2])
 
-    next_order = AdvanceProgress(user_repo=user_repo, verse_repo=verse_repo).execute("user-1")
+    next_verse = AdvanceProgress(user_repo=user_repo, verse_repo=verse_repo).execute("user-1")
 
-    assert next_order == 2
+    assert next_verse.global_order == 2
     assert user_repo.get_current_verse_id("user-1") == v2.id
 
 
@@ -25,7 +25,7 @@ def test_caps_at_total_verses(verse_factory):
     user_repo.set_current_verse("user-1", last.id)
     verse_repo = FakeVerseRepository([last])
 
-    next_order = AdvanceProgress(user_repo=user_repo, verse_repo=verse_repo).execute("user-1")
+    next_verse = AdvanceProgress(user_repo=user_repo, verse_repo=verse_repo).execute("user-1")
 
-    assert next_order == TOTAL_VERSES
+    assert next_verse.global_order == TOTAL_VERSES
     assert user_repo.get_current_verse_id("user-1") == last.id

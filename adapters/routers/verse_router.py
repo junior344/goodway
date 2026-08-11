@@ -61,5 +61,8 @@ def mark_verse_read(user_id: str = Depends(get_current_user_id)):
         verse_repo=verse_repo,
     )
     result = use_case.execute(user_id)
-    new_verse = verse_repo.get_verse_by_global_order(result["next_global_order"])
-    return {**result, "verse": _enrich_verse(new_verse, verse_repo, SupabaseBookRepository())}
+    return {
+        "next_global_order": result["next_global_order"],
+        "streak": result["streak"],
+        "verse": _enrich_verse(result["verse"], verse_repo, SupabaseBookRepository()),
+    }
