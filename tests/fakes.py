@@ -36,6 +36,7 @@ class FakeUserRepository(IUserRepository):
     def __init__(self, users: Optional[Dict[str, User]] = None):
         self._users: Dict[str, User] = dict(users or {})
         self._progress: Dict[str, int] = {}
+        self._progress_started_at: Dict[str, datetime] = {}
         self.created_calls: List[dict] = []
         self.update_streak_calls: List[Tuple[str, int, int]] = []
         self.create_progress_calls: List[Tuple[str, int]] = []
@@ -97,9 +98,16 @@ class FakeUserRepository(IUserRepository):
     def create_progress(self, user_id: str, start_verse_id: int) -> None:
         self.create_progress_calls.append((user_id, start_verse_id))
         self._progress[user_id] = start_verse_id
+        self._progress_started_at.setdefault(user_id, datetime.now(timezone.utc))
 
     def has_progress(self, user_id: str) -> bool:
         return user_id in self._progress
+
+    def get_progress_started_at(self, user_id: str) -> Optional[datetime]:
+        return self._progress_started_at.get(user_id)
+
+    def set_progress_started_at(self, user_id: str, started_at: datetime) -> None:
+        self._progress_started_at[user_id] = started_at
 
     def set_current_verse(self, user_id: str, verse_id: int) -> None:
         self._progress[user_id] = verse_id

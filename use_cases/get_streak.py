@@ -12,4 +12,5 @@ class GetStreak:
             current=user.current_streak,
             longest=user.longest_streak,
             last_read_at=user.last_read_at,
+            started_at=self.user_repo.get_progress_started_at(user_id),
         )

@@ -7,3 +7,4 @@ class Streak:
     current: int
     longest: int
     last_read_at: Optional[datetime]
+    started_at: Optional[datetime]

@@ -52,12 +52,13 @@ def test_get_streak_uses_authenticated_user(monkeypatch, user_factory):
     user = user_factory(current_streak=3, longest_streak=5, last_read_at=None)
     mock_repo = MagicMock()
     mock_repo.get_by_id.return_value = user
+    mock_repo.get_progress_started_at.return_value = None
     monkeypatch.setattr("adapters.routers.user_router.SupabaseUserRepository", lambda: mock_repo)
 
     response = client.get("/user/streak", headers=auth_headers())
 
     assert response.status_code == 200
-    assert response.json() == {"current": 3, "longest": 5, "last_read_at": None}
+    assert response.json() == {"current": 3, "longest": 5, "last_read_at": None, "started_at": None}
 
 
 def test_start_onboarding_creates_progress_and_sets_level(monkeypatch, verse_factory):

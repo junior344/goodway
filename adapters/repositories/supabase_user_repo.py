@@ -108,6 +108,20 @@ class SupabaseUserRepository(IUserRepository):
         )
         return isinstance(data, dict)
 
+    def get_progress_started_at(self, user_id: str) -> Optional[datetime]:
+        supabase = get_supabase()
+        data = (
+            supabase.table("user_progress")
+            .select("started_at")
+            .eq("user_id", user_id)
+            .maybe_single()
+            .execute()
+            .data
+        )
+        if not isinstance(data, dict):
+            return None
+        return _parse_datetime(data.get("started_at"))
+
     def create_progress(self, user_id: str, start_verse_id: int) -> None:
         supabase = get_supabase()
         supabase.table("user_progress").upsert({

@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from datetime import datetime
 from typing import Optional
 from domain.entities.user import User
 
@@ -41,6 +42,10 @@ class IUserRepository(ABC):
 
     @abstractmethod
     def has_progress(self, user_id: str) -> bool:
+        pass
+
+    @abstractmethod
+    def get_progress_started_at(self, user_id: str) -> Optional[datetime]:
         pass
 
     @abstractmethod
