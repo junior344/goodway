@@ -203,6 +203,8 @@ premium actif → plan = 'premium' ET NOW() < plan_expires_at
 bloqué        → tout autre cas → paywall dans l'app
 ```
 
+> "Bloqué" ne coupe pas tout côté app : lecture du verset du jour, chapitre complet et suivi de progression restent disponibles sans condition. Seuls "Approfondir ce verset" et le journal Pointouch sont réservés au plan actif (`GET /user/me` → `plan_status`, voir `use_cases/check_plan.py`).
+
 ---
 
 ## Logique de streak
@@ -437,6 +439,26 @@ Récupération de mot de passe (côté frontend, `goodway-app`) : `resetPassword
 
 ---
 
+## Configuration RevenueCat
+
+Les achats eux-mêmes sont gérés côté app (SDK `react-native-purchases`, voir README `goodway-app`). Le backend n'a qu'un rôle : recevoir les événements RevenueCat (achat, renouvellement, expiration) et mettre à jour `users.plan` / `users.plan_expires_at` en conséquence — c'est la seule source de vérité fiable pour `CheckPlan` (le statut d'entitlement côté client ne doit jamais être utilisé seul pour débloquer une fonctionnalité).
+
+**Étapes manuelles** (comptes externes que je ne peux pas créer à ta place) :
+
+1. **App Store Connect** (compte Apple Developer, 99$/an) → créer l'app → In-App Purchases → un abonnement auto-renouvelable (ex: `goodway_premium_monthly`)
+2. **Google Play Console** (25$ one-time) → créer l'app → Monetization → Subscriptions → un abonnement équivalent
+3. **RevenueCat Dashboard** ([app.revenuecat.com](https://app.revenuecat.com)) → créer un projet → connecter les deux stores (clés API App Store Connect / Google Play) → créer un **Entitlement** (ex: `premium`) → créer une **Offering** avec les produits ci-dessus
+4. **RevenueCat Dashboard → Project Settings → Webhooks** :
+   - URL : `https://<ton-backend-déployé>/webhooks/revenuecat` (⚠️ doit être une URL publique — un webhook ne peut pas joindre `localhost` ou une IP locale, donc ça ne fonctionne qu'une fois le backend déployé, pas en dev local)
+   - Authorization header value : génère une valeur secrète (ex: `openssl rand -hex 32`) → colle-la ici ET dans `REVENUECAT_WEBHOOK_SECRET`
+5. Remplir `.env` : `REVENUECAT_WEBHOOK_SECRET` (voir `.env.example`)
+
+**Endpoint** : `POST /webhooks/revenuecat` (`adapters/routers/webhook_router.py`) — vérifie le header `Authorization: Bearer <REVENUECAT_WEBHOOK_SECRET>`, puis `use_cases/handle_revenuecat_webhook.py` met à jour l'abonnement pour les événements `INITIAL_PURCHASE`/`RENEWAL`/`PRODUCT_CHANGE`/`UNCANCELLATION`/`NON_RENEWING_PURCHASE`. Les événements `EXPIRATION`/`CANCELLATION` ne font rien : `CheckPlan` compare déjà `plan_expires_at` à la date du jour, l'accès se coupe tout seul sans avoir à repasser `plan` à `"free"`.
+
+> Tant que `REVENUECAT_WEBHOOK_SECRET` n'est pas configuré, le endpoint refuse toute requête (401) — sûr par défaut, pas de risque qu'un appel non authentifié modifie un abonnement.
+
+---
+
 ## Roadmap
 
 ### V1 — Les fondations (3 mois)
@@ -491,10 +513,10 @@ Objectif : transformer l'app en produit viable avec de vrais revenus et des fonc
 
 **Paiement réel**
 
-- [ ] Intégration RevenueCat (unifie Apple IAP + Google Play Billing)
+- [x] Webhook `POST /webhooks/revenuecat` → mise à jour automatique du `plan`/`plan_expires_at` dans Supabase (code prêt, teste par événements simulés — nécessite un backend déployé publiquement + les comptes App Store Connect/Google Play/RevenueCat pour fonctionner réellement, voir section Configuration RevenueCat)
+- [ ] Intégration RevenueCat côté app (SDK installé + hooks prêts côté `goodway-app`, écran d'achat pas encore branché — en attente des produits stores)
 - [ ] Écran d'abonnement natif (Apple Pay / Google Pay)
 - [ ] Gestion des renouvellements, échecs de paiement et résiliations
-- [ ] Webhooks RevenueCat → mise à jour automatique du `plan` dans Supabase
 
 **IA — "Approfondir ce verset"**
 

@@ -29,6 +29,10 @@ class IUserRepository(ABC):
         pass
 
     @abstractmethod
+    def update_subscription(self, user_id: str, plan: str, plan_expires_at: Optional[datetime]) -> None:
+        pass
+
+    @abstractmethod
     def get_current_verse_id(self, user_id: str) -> int:
         pass
 

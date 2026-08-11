@@ -39,6 +39,7 @@ class FakeUserRepository(IUserRepository):
         self._progress_started_at: Dict[str, datetime] = {}
         self.created_calls: List[dict] = []
         self.update_streak_calls: List[Tuple[str, int, int]] = []
+        self.update_subscription_calls: List[Tuple[str, str, Optional[datetime]]] = []
         self.create_progress_calls: List[Tuple[str, int]] = []
         self.update_level_calls: List[Tuple[str, str]] = []
 
@@ -88,6 +89,11 @@ class FakeUserRepository(IUserRepository):
         self.update_streak_calls.append((user_id, current, longest))
         user = self._users[user_id]
         self._users[user_id] = replace(user, current_streak=current, longest_streak=longest)
+
+    def update_subscription(self, user_id: str, plan: str, plan_expires_at: Optional[datetime]) -> None:
+        self.update_subscription_calls.append((user_id, plan, plan_expires_at))
+        user = self._users[user_id]
+        self._users[user_id] = replace(user, plan=plan, plan_expires_at=plan_expires_at)
 
     def get_current_verse_id(self, user_id: str) -> int:
         return self._progress[user_id]

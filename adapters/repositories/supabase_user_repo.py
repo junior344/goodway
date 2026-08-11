@@ -137,6 +137,13 @@ class SupabaseUserRepository(IUserRepository):
             "level": level
         }).eq("id", user_id).execute()
 
+    def update_subscription(self, user_id: str, plan: str, plan_expires_at: Optional[datetime]) -> None:
+        supabase = get_supabase()
+        supabase.table("users").update({
+            "plan": plan,
+            "plan_expires_at": plan_expires_at.isoformat() if plan_expires_at else None,
+        }).eq("id", user_id).execute()
+
     def update_streak(self, user_id: str, current: int, longest: int) -> None:
         supabase = get_supabase()
         supabase.table("users").update({
