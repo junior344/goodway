@@ -57,29 +57,39 @@ goodway-backend/
 ├── domain/
 │   ├── entities/
 │   │   ├── verse.py               # Entité Verse
-│   │   ├── user.py                # Entité User
+│   │   ├── book.py                # Entité Book
+│   │   ├── user.py                # Entité User (inclut level, choisi à l'onboarding)
 │   │   └── streak.py              # Entité Streak
 │   └── repositories/
 │       ├── verse_repository.py    # Interface IVerseRepository (ABC)
+│       ├── book_repository.py     # Interface IBookRepository (ABC)
 │       └── user_repository.py     # Interface IUserRepository (ABC)
 │
 ├── use_cases/
 │   ├── get_daily_verse.py         # Récupérer le verset du jour
+│   ├── get_chapter.py             # Récupérer tous les versets d'un chapitre
+│   ├── list_books.py              # Lister les 66 livres
+│   ├── get_first_verse_preview.py # Aperçu du 1er verset d'un livre (avant confirmation onboarding)
+│   ├── start_onboarding.py        # Créer la progression initiale + fixer le niveau choisi
 │   ├── update_streak.py           # Mettre à jour le streak
 │   ├── check_plan.py              # Vérifier le statut d'abonnement
-│   └── advance_progress.py        # Passer au verset suivant
+│   └── advance_progress.py        # Passer au verset suivant (verset par verset, livre par livre)
 │
 ├── adapters/
 │   ├── repositories/
 │   │   ├── supabase_verse_repo.py # IVerseRepository → Supabase
+│   │   ├── supabase_book_repo.py  # IBookRepository → Supabase
 │   │   └── supabase_user_repo.py  # IUserRepository → Supabase
 │   └── routers/
-│       ├── verse_router.py        # GET /verse/today, GET /verse/chapter
+│       ├── verse_router.py        # GET /verse/today, GET /verse/chapter, POST /verse/read
+│       ├── book_router.py         # GET /books, GET /books/:id/first-verse
 │       ├── auth_router.py         # POST /auth/verify
+│       ├── user_router.py         # GET /user/me, POST /user/onboarding, etc.
 │       └── pointouch_router.py    # GET/POST /pointouch/pins, /pointouch/journal
 │
 ├── infrastructure/
-│   ├── supabase_client.py         # Initialisation client Supabase
+│   ├── supabase_client.py         # Initialisation client Supabase (service role key)
+│   ├── auth.py                    # Vérification JWT Supabase (JWKS/ES256, voir section Authentification)
 │   └── settings.py                # Variables d'environnement (Pydantic Settings)
 │
 ├── scripts/
@@ -133,6 +143,7 @@ public.users (
   name TEXT,
   avatar_url TEXT,
   language TEXT,              -- 'fr' | 'en', détecté depuis le système (expo-localization)
+  level TEXT,                 -- 'never' | 'some' | 'regular', choisi à l'onboarding (étape 1)
   plan TEXT,                  -- 'trial' | 'premium' | 'free'
   trial_started_at TIMESTAMP,
   plan_expires_at TIMESTAMP,
@@ -143,10 +154,11 @@ public.users (
   deleted_at TIMESTAMP        -- soft delete RGPD
 )
 
--- Progression de lecture
+-- Progression de lecture — une seule ligne par utilisateur (UNIQUE sur user_id,
+-- upsert dans StartOnboarding pour permettre de relancer l'onboarding sans erreur)
 user_progress (
   id SERIAL PRIMARY KEY,
-  user_id UUID → users(id),
+  user_id UUID → users(id) UNIQUE,
   current_verse_id INT → verses(id),
   start_verse_id INT → verses(id),
   started_at TIMESTAMP DEFAULT NOW()
@@ -223,9 +235,12 @@ const lang = Localization.locale.startsWith('fr') ? 'fr' : 'en';
 | Méthode | Route | Description |
 |---|---|---|
 | `POST` | `/auth/verify` | Vérifie le JWT Supabase |
-| `GET` | `/verse/today` | Verset du jour selon la progression + langue |
-| `GET` | `/verse/chapter/{chapter_id}` | Tous les versets d'un chapitre |
-| `POST` | `/verse/read` | Marquer le verset comme lu (avance la progression + streak) |
+| `GET` | `/books` | Liste des 66 livres (id, noms FR/EN, testament, ordre canonique) |
+| `GET` | `/books/{book_id}/first-verse` | Aperçu du 1er verset d'un livre (référence + texte, lecture seule — utilisé par l'écran de confirmation de l'onboarding) |
+| `POST` | `/user/onboarding` | Termine l'onboarding : crée la progression de lecture (1er verset du livre choisi) et fixe `users.level` — body `{level, book_id}` |
+| `GET` | `/verse/today` | Verset du jour selon la progression + langue (réponse enrichie avec `book_name_fr`/`book_name_en`/`chapter_number`) |
+| `GET` | `/verse/chapter/{chapter_id}` | Tous les versets d'un chapitre, avec la référence livre/chapitre |
+| `POST` | `/verse/read` | Marquer le verset comme lu (avance la progression verset par verset — passe au livre suivant automatiquement via `global_order` — + met à jour le streak) |
 | `GET` | `/user/me` | Profil et statut d'abonnement |
 | `PATCH` | `/user/language` | Changer la langue de l'utilisateur |
 | `GET` | `/user/streak` | Données de streak actuelles |
@@ -269,11 +284,9 @@ Remplir `.env` :
 ```env
 SUPABASE_URL=https://ton-projet.supabase.co
 SUPABASE_SERVICE_KEY=ta-service-role-key
-SUPABASE_JWT_SECRET=ton-jwt-secret
 ```
 
-> ⚠️ Utiliser la **service role key** (pas la clé `anon`) pour le script de population.  
-> Pour l'API en production, utiliser la clé `anon` + RLS.
+> ⚠️ Utiliser la **service role key** (pas la clé `anon`) — le backend s'en sert pour toutes les requêtes DB (bypass RLS) et pour vérifier les JWT via le JWKS du projet (voir section Authentification). Aucun secret JWT à configurer : les tokens Supabase sont signés en ES256 (clé asymétrique), vérifiés via `/auth/v1/.well-known/jwks.json`, pas un secret partagé.
 
 ### 4. Créer les tables Supabase
 
@@ -312,6 +325,7 @@ CREATE TABLE public.users (
   name TEXT,
   avatar_url TEXT,
   language TEXT CHECK (language IN ('fr', 'en')) DEFAULT 'fr',
+  level TEXT CHECK (level IN ('never', 'some', 'regular')),
   plan TEXT CHECK (plan IN ('trial', 'premium', 'free')) DEFAULT 'trial',
   trial_started_at TIMESTAMPTZ DEFAULT NOW(),
   plan_expires_at TIMESTAMPTZ,
@@ -324,7 +338,7 @@ CREATE TABLE public.users (
 
 CREATE TABLE user_progress (
   id SERIAL PRIMARY KEY,
-  user_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+  user_id UUID UNIQUE REFERENCES public.users(id) ON DELETE CASCADE,
   current_verse_id INT REFERENCES verses(id),
   start_verse_id INT REFERENCES verses(id),
   started_at TIMESTAMPTZ DEFAULT NOW()
@@ -417,6 +431,10 @@ Le flow est entièrement géré par Supabase Auth, `POST /auth/verify` est agnos
 > La configuration Google Cloud (Client ID + SHA-1 Android) est à faire lors du développement du frontend React Native.
 > Le provider Email doit être activé dans Supabase Dashboard → Authentication → Providers → Email (actif par défaut sur un nouveau projet). Le mot de passe n'est jamais stocké ni vu par `goodway-backend` : Supabase le gère entièrement dans son schéma interne `auth.users`.
 
+**Vérification du JWT** (`infrastructure/auth.py`) : les projets Supabase récents signent les tokens de session en **ES256** (clé asymétrique), pas avec un secret HS256 partagé. `decode_supabase_jwt` récupère la clé publique via `PyJWKClient` pointé sur `{SUPABASE_URL}/auth/v1/.well-known/jwks.json` (mise en cache automatique, 5 min par défaut) plutôt que de vérifier avec un secret statique — d'où l'absence de `SUPABASE_JWT_SECRET` dans `.env`. Si Supabase Dashboard → Project Settings → API affiche encore un ancien projet en HS256 legacy, adapter `algorithms=["ES256"]` en conséquence.
+
+Récupération de mot de passe (côté frontend, `goodway-app`) : `resetPasswordForEmail` + deep link `goodway://reset-password` (PKCE) — aucune route backend dédiée, tout est géré par Supabase Auth directement.
+
 ---
 
 ## Roadmap
@@ -432,26 +450,29 @@ Objectif : une app qui tourne de bout en bout. Un utilisateur peut s'inscrire, c
 - [x] Trigger handle_new_user
 - [x] RLS sur pinned_verses et journal_entries
 - [x] Script de population DB (Midvash LSG + KJV — text_fr + text_en)
-- [x] Vérification JWT Supabase (`POST /auth/verify`)
-- [x] Endpoint verset du jour (`GET /verse/today`)
-- [x] Logique de progression (`POST /verse/read`)
+- [x] Vérification JWT Supabase (`POST /auth/verify`, ES256/JWKS)
+- [x] Endpoint verset du jour (`GET /verse/today`, enrichi avec la référence livre/chapitre)
+- [x] Logique de progression (`POST /verse/read`) — verset par verset, passage au livre suivant automatique
 - [x] Logique de streak (calcul + mise à jour)
 - [x] Vérification du plan (trial / premium / bloqué)
 - [x] Endpoint chapitre complet (`GET /verse/chapter/{id}`)
 - [x] Endpoints Pointouch (épinglés + journal)
 - [x] Endpoints profil (`GET /user/me`, `PATCH /user/language`, `DELETE /user/me`)
+- [x] Endpoints onboarding (`GET /books`, `GET /books/{id}/first-verse`, `POST /user/onboarding`) — création de la progression initiale, jusque-là seul point manquant pour que le suivi de lecture fonctionne de bout en bout
 
 **Frontend — Auth + Onboarding**
 
-- [ ] Écran de connexion Google OAuth
+- [x] Écran de connexion Google OAuth
+- [x] Écran email/password (connexion + création de compte, avec nom requis à l'inscription)
+- [x] Récupération de compte (mot de passe oublié, deep link + PKCE)
 - [ ] Détection automatique de la langue système (expo-localization)
-- [ ] Onboarding 7 étapes (splash → connexion → carte simulée → quiz → testament → livre → confirmation)
-- [ ] Saisie de carte bancaire simulée (sans vrai paiement)
-- [ ] Attribution automatique du plan `trial` à l'inscription
+- [x] Onboarding 4 étapes (niveau → testament → livre → confirmation), branché sur les vraies données — recommande toujours Ancien Testament + Genèse (popup si l'utilisateur choisit autre chose)
+- [x] Saisie de carte bancaire simulée (sans vrai paiement)
+- [x] Attribution automatique du plan `trial` à l'inscription
 
 **Frontend — App + Finitions**
 
-- [ ] Tab Aujourd'hui (verset du jour, streak hebdomadaire, barre de progression, bottom sheet chapitre)
+- [x] Tab Aujourd'hui — verset du jour, bottom sheet chapitre, bouton "Marquer comme lu" branchés sur les vraies données ; reste : barre de progression globale (%), icônes épingle/stylo (Pointouch)
 - [ ] Tab Parcours (livre en cours, stats, progression globale)
 - [ ] Tab Pointouch (versets épinglés + journal spirituel)
 - [ ] Tab Profil (dark mode, langue, suppression de compte)
@@ -510,7 +531,7 @@ Objectif : transformer l'app en produit viable avec de vrais revenus et des fonc
 **Auth Email/Password**
 
 - [x] Activation de l'auth Email/Password dans Supabase (à vérifier côté Dashboard si désactivée manuellement — actif par défaut)
-- [ ] Écran "mot de passe oublié"
+- [x] Écran "mot de passe oublié" (`forgot-password.tsx` + `reset-password.tsx`)
 - [x] Écran de création de compte par email (frontend, `app/(auth)/email.tsx`)
 
 **Améliorations Pointouch**
