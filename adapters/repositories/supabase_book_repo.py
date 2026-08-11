@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from domain.entities.book import Book
 from domain.entities.verse import Verse
@@ -73,7 +73,7 @@ class SupabaseBookRepository(IBookRepository):
         supabase = get_supabase()
         data = (
             supabase.table("chapters")
-            .select("number, books(name_fr, name_en)")
+            .select("number, books(id, name_fr, name_en)")
             .eq("id", chapter_id)
             .single()
             .execute()
@@ -82,7 +82,32 @@ class SupabaseBookRepository(IBookRepository):
         if not isinstance(data, dict) or not isinstance(data.get("books"), dict):
             raise ValueError(f"Référence introuvable: chapter_id={chapter_id}")
         return {
+            "book_id": int(data["books"]["id"]),
             "book_name_fr": str(data["books"]["name_fr"]),
             "book_name_en": str(data["books"]["name_en"]),
             "chapter_number": int(data["number"]),
         }
+
+    def get_verse_range(self, book_id: int) -> Tuple[int, int]:
+        supabase = get_supabase()
+        first = (
+            supabase.table("verses")
+            .select("global_order, chapters!inner(book_id)")
+            .eq("chapters.book_id", book_id)
+            .order("global_order")
+            .limit(1)
+            .execute()
+            .data
+        )
+        last = (
+            supabase.table("verses")
+            .select("global_order, chapters!inner(book_id)")
+            .eq("chapters.book_id", book_id)
+            .order("global_order", desc=True)
+            .limit(1)
+            .execute()
+            .data
+        )
+        if not first or not last:
+            raise ValueError(f"Aucun verset pour le livre: id={book_id}")
+        return int(first[0]["global_order"]), int(last[0]["global_order"])

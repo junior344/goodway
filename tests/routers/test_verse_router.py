@@ -27,10 +27,12 @@ def test_get_today_verse_returns_current_verse(monkeypatch, verse_factory):
     mock_verse_repo.get_verse_by_id.return_value = verse
     mock_book_repo = MagicMock()
     mock_book_repo.get_reference.return_value = {
+        "book_id": 9,
         "book_name_fr": "Jean",
         "book_name_en": "John",
         "chapter_number": 3,
     }
+    mock_book_repo.get_verse_range.return_value = (50, 150)
 
     monkeypatch.setattr("adapters.routers.verse_router.SupabaseUserRepository", lambda: mock_user_repo)
     monkeypatch.setattr("adapters.routers.verse_router.SupabaseVerseRepository", lambda: mock_verse_repo)
@@ -43,8 +45,11 @@ def test_get_today_verse_returns_current_verse(monkeypatch, verse_factory):
     assert body["id"] == 42
     assert body["book_name_fr"] == "Jean"
     assert body["chapter_number"] == 3
+    assert body["book_verse_position"] == 51
+    assert body["book_total_verses"] == 101
     mock_user_repo.get_current_verse_id.assert_called_once_with("user-1")
     mock_book_repo.get_reference.assert_called_once_with(5)
+    mock_book_repo.get_verse_range.assert_called_once_with(9)
 
 
 def test_get_chapter_without_token_is_rejected():

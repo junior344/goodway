@@ -31,6 +31,9 @@ class FakeVerseRepository(IVerseRepository):
             key=lambda v: v.number,
         )
 
+    def get_verses_by_ids(self, verse_ids: List[int]) -> List[Verse]:
+        return [self._by_id[i] for i in verse_ids if i in self._by_id]
+
 
 class FakeUserRepository(IUserRepository):
     def __init__(self, users: Optional[Dict[str, User]] = None):
@@ -176,12 +179,22 @@ class FakeJournalEntryRepository(IJournalEntryRepository):
     def list_by_user(self, user_id: str) -> List[JournalEntry]:
         return [e for e in self._entries if e.user_id == user_id]
 
+    def delete_entry(self, user_id: str, entry_id: int) -> None:
+        self._entries = [e for e in self._entries if not (e.id == entry_id and e.user_id == user_id)]
+
 
 class FakeBookRepository(IBookRepository):
-    def __init__(self, books: List[Book], first_verses: Optional[Dict[int, Verse]] = None, references: Optional[Dict[int, dict]] = None):
+    def __init__(
+        self,
+        books: List[Book],
+        first_verses: Optional[Dict[int, Verse]] = None,
+        references: Optional[Dict[int, dict]] = None,
+        verse_ranges: Optional[Dict[int, Tuple[int, int]]] = None,
+    ):
         self._books = {b.id: b for b in books}
         self._first_verses = dict(first_verses or {})
         self._references = dict(references or {})
+        self._verse_ranges = dict(verse_ranges or {})
 
     def list_books(self) -> List[Book]:
         return sorted(self._books.values(), key=lambda b: b.order_index)
@@ -194,3 +207,6 @@ class FakeBookRepository(IBookRepository):
 
     def get_reference(self, chapter_id: int) -> dict:
         return self._references[chapter_id]
+
+    def get_verse_range(self, book_id: int) -> Tuple[int, int]:
+        return self._verse_ranges[book_id]

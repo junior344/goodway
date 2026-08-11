@@ -18,8 +18,15 @@ def get_today_verse(user_id: str = Depends(get_current_user_id)):
         user_repo=SupabaseUserRepository()
     )
     verse = use_case.execute(user_id)
-    reference = SupabaseBookRepository().get_reference(verse.chapter_id)
-    return {**asdict(verse), **reference}
+    book_repo = SupabaseBookRepository()
+    reference = book_repo.get_reference(verse.chapter_id)
+    book_start, book_end = book_repo.get_verse_range(reference["book_id"])
+    return {
+        **asdict(verse),
+        **reference,
+        "book_verse_position": verse.global_order - book_start + 1,
+        "book_total_verses": book_end - book_start + 1,
+    }
 
 @router.get("/chapter/{chapter_id}")
 def get_chapter(chapter_id: int, user_id: str = Depends(get_current_user_id)):

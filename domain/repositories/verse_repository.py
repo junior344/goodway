@@ -15,3 +15,7 @@ class IVerseRepository(ABC):
     @abstractmethod
     def get_verses_by_chapter(self, chapter_id: int) -> List[Verse]:
         pass
+
+    @abstractmethod
+    def get_verses_by_ids(self, verse_ids: List[int]) -> List[Verse]:
+        pass

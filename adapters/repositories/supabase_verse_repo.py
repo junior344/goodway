@@ -57,3 +57,16 @@ class SupabaseVerseRepository(IVerseRepository):
             .data
         )
         return [_to_verse(v) for v in data if isinstance(v, dict)]
+
+    def get_verses_by_ids(self, verse_ids: List[int]) -> List[Verse]:
+        if not verse_ids:
+            return []
+        supabase = get_supabase()
+        data = (
+            supabase.table("verses")
+            .select("*")
+            .in_("id", verse_ids)
+            .execute()
+            .data
+        )
+        return [_to_verse(v) for v in data if isinstance(v, dict)]

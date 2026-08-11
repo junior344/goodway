@@ -1,10 +1,16 @@
+from dataclasses import asdict
+from typing import Any, Dict, List
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from adapters.repositories.supabase_book_repo import SupabaseBookRepository
 from adapters.repositories.supabase_journal_entry_repo import SupabaseJournalEntryRepository
 from adapters.repositories.supabase_pinned_verse_repo import SupabasePinnedVerseRepository
+from adapters.repositories.supabase_verse_repo import SupabaseVerseRepository
 from infrastructure.auth import get_current_user_id
 from use_cases.add_journal_entry import AddJournalEntry
+from use_cases.delete_journal_entry import DeleteJournalEntry
 from use_cases.list_journal_entries import ListJournalEntries
 from use_cases.list_pinned_verses import ListPinnedVerses
 from use_cases.pin_verse import PinVerse
@@ -22,10 +28,42 @@ class AddJournalEntryRequest(BaseModel):
     content: str
 
 
+def _attach_verse_details(entries: List[Any]) -> List[Dict[str, Any]]:
+    """Ajoute texte + référence (livre/chapitre/verset) à des entités qui n'ont
+    qu'un verse_id (PinnedVerse, JournalEntry) — même logique que l'enrichissement
+    de /verse/today, mais en lot pour éviter une requête par entrée."""
+    if not entries:
+        return []
+    verse_repo = SupabaseVerseRepository()
+    book_repo = SupabaseBookRepository()
+    verse_ids = list({e.verse_id for e in entries})
+    verses_by_id = {v.id: v for v in verse_repo.get_verses_by_ids(verse_ids)}
+    reference_cache: Dict[int, dict] = {}
+    result = []
+    for entry in entries:
+        verse = verses_by_id.get(entry.verse_id)
+        if verse is None:
+            continue
+        if verse.chapter_id not in reference_cache:
+            reference_cache[verse.chapter_id] = book_repo.get_reference(verse.chapter_id)
+        reference = reference_cache[verse.chapter_id]
+        result.append({
+            **asdict(entry),
+            "verse_number": verse.number,
+            "text_fr": verse.text_fr,
+            "text_en": verse.text_en,
+            "book_name_fr": reference["book_name_fr"],
+            "book_name_en": reference["book_name_en"],
+            "chapter_number": reference["chapter_number"],
+        })
+    return result
+
+
 @router.post("/pins")
 def pin_verse(request: PinVerseRequest, user_id: str = Depends(get_current_user_id)):
     use_case = PinVerse(pinned_verse_repo=SupabasePinnedVerseRepository())
-    return use_case.execute(user_id, request.verse_id)
+    pin = use_case.execute(user_id, request.verse_id)
+    return _attach_verse_details([pin])[0]
 
 
 @router.delete("/pins/{verse_id}")
@@ -38,16 +76,24 @@ def unpin_verse(verse_id: int, user_id: str = Depends(get_current_user_id)):
 @router.get("/pins")
 def list_pins(user_id: str = Depends(get_current_user_id)):
     use_case = ListPinnedVerses(pinned_verse_repo=SupabasePinnedVerseRepository())
-    return use_case.execute(user_id)
+    return _attach_verse_details(use_case.execute(user_id))
 
 
 @router.post("/journal")
 def add_journal_entry(request: AddJournalEntryRequest, user_id: str = Depends(get_current_user_id)):
     use_case = AddJournalEntry(journal_entry_repo=SupabaseJournalEntryRepository())
-    return use_case.execute(user_id, request.verse_id, request.content)
+    entry = use_case.execute(user_id, request.verse_id, request.content)
+    return _attach_verse_details([entry])[0]
 
 
 @router.get("/journal")
 def list_journal_entries(user_id: str = Depends(get_current_user_id)):
     use_case = ListJournalEntries(journal_entry_repo=SupabaseJournalEntryRepository())
-    return use_case.execute(user_id)
+    return _attach_verse_details(use_case.execute(user_id))
+
+
+@router.delete("/journal/{entry_id}")
+def delete_journal_entry(entry_id: int, user_id: str = Depends(get_current_user_id)):
+    use_case = DeleteJournalEntry(journal_entry_repo=SupabaseJournalEntryRepository())
+    use_case.execute(user_id, entry_id)
+    return {"status": "ok"}

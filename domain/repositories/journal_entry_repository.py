@@ -11,3 +11,7 @@ class IJournalEntryRepository(ABC):
     @abstractmethod
     def list_by_user(self, user_id: str) -> List[JournalEntry]:
         pass
+
+    @abstractmethod
+    def delete_entry(self, user_id: str, entry_id: int) -> None:
+        pass

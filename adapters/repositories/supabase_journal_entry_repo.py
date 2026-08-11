@@ -41,3 +41,7 @@ class SupabaseJournalEntryRepository(IJournalEntryRepository):
             .data
         )
         return [_to_journal_entry(e) for e in data if isinstance(e, dict)]
+
+    def delete_entry(self, user_id: str, entry_id: int) -> None:
+        supabase = get_supabase()
+        supabase.table("journal_entries").delete().eq("id", entry_id).eq("user_id", user_id).execute()
