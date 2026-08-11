@@ -96,6 +96,18 @@ class SupabaseUserRepository(IUserRepository):
             raise ValueError(f"Échec de la création de l'utilisateur: {user_id}")
         return _to_user(data[0])
 
+    def has_progress(self, user_id: str) -> bool:
+        supabase = get_supabase()
+        data = (
+            supabase.table("user_progress")
+            .select("id")
+            .eq("user_id", user_id)
+            .maybe_single()
+            .execute()
+            .data
+        )
+        return isinstance(data, dict)
+
     def create_progress(self, user_id: str, start_verse_id: int) -> None:
         supabase = get_supabase()
         supabase.table("user_progress").upsert({

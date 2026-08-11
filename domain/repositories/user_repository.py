@@ -40,6 +40,10 @@ class IUserRepository(ABC):
         pass
 
     @abstractmethod
+    def has_progress(self, user_id: str) -> bool:
+        pass
+
+    @abstractmethod
     def update_language(self, user_id: str, language: str) -> None:
         pass
 

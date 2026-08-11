@@ -98,6 +98,9 @@ class FakeUserRepository(IUserRepository):
         self.create_progress_calls.append((user_id, start_verse_id))
         self._progress[user_id] = start_verse_id
 
+    def has_progress(self, user_id: str) -> bool:
+        return user_id in self._progress
+
     def set_current_verse(self, user_id: str, verse_id: int) -> None:
         self._progress[user_id] = verse_id
 
