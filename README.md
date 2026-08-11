@@ -494,14 +494,14 @@ Objectif : une app qui tourne de bout en bout. Un utilisateur peut s'inscrire, c
 
 **Frontend — App + Finitions**
 
-- [x] Tab Aujourd'hui — verset du jour, bottom sheet chapitre, bouton "Marquer comme lu" branchés sur les vraies données ; reste : barre de progression globale (%), icônes épingle/stylo (Pointouch)
-- [ ] Tab Parcours (livre en cours, stats, progression globale)
-- [ ] Tab Pointouch (versets épinglés + journal spirituel)
-- [ ] Tab Profil (dark mode, langue, suppression de compte)
-- [ ] Paywall sobre si trial expiré
-- [ ] Micro-interactions (bottom sheet, flamme streak, barre de progression)
+- [x] Tab Aujourd'hui — verset du jour, bottom sheet chapitre, bouton "Marquer comme lu" branchés sur les vraies données, animation d'intro streak (7 flammes) ; reste : barre de progression globale (%), icônes épingle/stylo (Pointouch)
+- [x] Tab Parcours (livre en cours, chapitre:verset, barre de progression globale, streak actuel/record, date de début — toutes réelles)
+- [ ] Tab Pointouch (versets épinglés + journal spirituel — toujours factice ; verrou Premium en place si le plan est bloqué)
+- [x] Tab Profil (dark mode, langue, suppression de compte — tous branchés)
+- [x] Paywall si plan bloqué — pas un gate global : "Approfondir ce verset" et le journal Pointouch redirigent vers `/paywall` si `plan_status` est bloqué, la lecture reste toujours accessible
+- [ ] Micro-interactions (bottom sheet ✓, flamme streak ✓ — reste : barre de progression animée, épinglage)
 - [ ] États vides pour tous les écrans
-- [ ] Soft delete RGPD
+- [x] Soft delete RGPD (`DELETE /user/me`, confirmation avant l'appel côté app)
 - [ ] Tests Expo Go iOS + Android
 - [ ] Screenshots portfolio
 
