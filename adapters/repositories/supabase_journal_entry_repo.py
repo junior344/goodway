@@ -22,7 +22,10 @@ class SupabaseJournalEntryRepository(IJournalEntryRepository):
         supabase = get_supabase()
         data = (
             supabase.table("journal_entries")
-            .insert({"user_id": user_id, "verse_id": verse_id, "content": content})
+            .upsert(
+                {"user_id": user_id, "verse_id": verse_id, "content": content},
+                on_conflict="user_id,verse_id",
+            )
             .execute()
             .data
         )

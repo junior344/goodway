@@ -1,32 +1,50 @@
 from dataclasses import asdict
+from typing import Any, Dict
 
 from fastapi import APIRouter, Depends
 from adapters.repositories.supabase_book_repo import SupabaseBookRepository
 from adapters.repositories.supabase_verse_repo import SupabaseVerseRepository
 from adapters.repositories.supabase_user_repo import SupabaseUserRepository
+from domain.entities.verse import Verse
+from domain.repositories.book_repository import IBookRepository
+from domain.repositories.verse_repository import IVerseRepository
 from infrastructure.auth import get_current_user_id
+from use_cases.advance_progress import TOTAL_VERSES
 from use_cases.get_chapter import GetChapter
 from use_cases.get_daily_verse import GetDailyVerse
 from use_cases.mark_verse_read import MarkVerseRead
 
 router = APIRouter()
 
-@router.get("/today")
-def get_today_verse(user_id: str = Depends(get_current_user_id)):
-    use_case = GetDailyVerse(
-        verse_repo=SupabaseVerseRepository(),
-        user_repo=SupabaseUserRepository()
-    )
-    verse = use_case.execute(user_id)
-    book_repo = SupabaseBookRepository()
+
+def _enrich_verse(verse: Verse, verse_repo: IVerseRepository, book_repo: IBookRepository) -> Dict[str, Any]:
+    """Ajoute référence (livre/chapitre), position dans le livre, et l'id du
+    chapitre suivant — ce dernier permet au frontend de savoir s'il doit
+    précharger un nouveau chapitre ou si le verset du jour reste dans le
+    chapitre déjà en cache."""
     reference = book_repo.get_reference(verse.chapter_id)
     book_start, book_end = book_repo.get_verse_range(reference["book_id"])
+
+    next_chapter_id = verse.chapter_id
+    if verse.global_order < TOTAL_VERSES:
+        next_verse = verse_repo.get_verse_by_global_order(verse.global_order + 1)
+        next_chapter_id = next_verse.chapter_id
+
     return {
         **asdict(verse),
         **reference,
         "book_verse_position": verse.global_order - book_start + 1,
         "book_total_verses": book_end - book_start + 1,
+        "next_chapter_id": next_chapter_id,
     }
+
+
+@router.get("/today")
+def get_today_verse(user_id: str = Depends(get_current_user_id)):
+    verse_repo = SupabaseVerseRepository()
+    use_case = GetDailyVerse(verse_repo=verse_repo, user_repo=SupabaseUserRepository())
+    verse = use_case.execute(user_id)
+    return _enrich_verse(verse, verse_repo, SupabaseBookRepository())
 
 @router.get("/chapter/{chapter_id}")
 def get_chapter(chapter_id: int, user_id: str = Depends(get_current_user_id)):
@@ -37,8 +55,11 @@ def get_chapter(chapter_id: int, user_id: str = Depends(get_current_user_id)):
 
 @router.post("/read")
 def mark_verse_read(user_id: str = Depends(get_current_user_id)):
+    verse_repo = SupabaseVerseRepository()
     use_case = MarkVerseRead(
         user_repo=SupabaseUserRepository(),
-        verse_repo=SupabaseVerseRepository(),
+        verse_repo=verse_repo,
     )
-    return use_case.execute(user_id)
+    result = use_case.execute(user_id)
+    new_verse = verse_repo.get_verse_by_global_order(result["next_global_order"])
+    return {**result, "verse": _enrich_verse(new_verse, verse_repo, SupabaseBookRepository())}

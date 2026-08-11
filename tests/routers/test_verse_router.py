@@ -20,11 +20,13 @@ def test_get_today_verse_with_invalid_token_is_unauthorized():
 
 def test_get_today_verse_returns_current_verse(monkeypatch, verse_factory):
     verse = verse_factory(id=42, chapter_id=5, number=16, global_order=100)
+    next_verse = verse_factory(id=43, chapter_id=5, number=17, global_order=101)
 
     mock_user_repo = MagicMock()
     mock_user_repo.get_current_verse_id.return_value = 42
     mock_verse_repo = MagicMock()
     mock_verse_repo.get_verse_by_id.return_value = verse
+    mock_verse_repo.get_verse_by_global_order.return_value = next_verse
     mock_book_repo = MagicMock()
     mock_book_repo.get_reference.return_value = {
         "book_id": 9,
@@ -47,9 +49,39 @@ def test_get_today_verse_returns_current_verse(monkeypatch, verse_factory):
     assert body["chapter_number"] == 3
     assert body["book_verse_position"] == 51
     assert body["book_total_verses"] == 101
+    assert body["next_chapter_id"] == 5
     mock_user_repo.get_current_verse_id.assert_called_once_with("user-1")
     mock_book_repo.get_reference.assert_called_once_with(5)
     mock_book_repo.get_verse_range.assert_called_once_with(9)
+    mock_verse_repo.get_verse_by_global_order.assert_called_once_with(101)
+
+
+def test_get_today_verse_next_chapter_id_differs_at_chapter_boundary(monkeypatch, verse_factory):
+    verse = verse_factory(id=42, chapter_id=5, number=21, global_order=100)
+    next_verse = verse_factory(id=43, chapter_id=6, number=1, global_order=101)
+
+    mock_user_repo = MagicMock()
+    mock_user_repo.get_current_verse_id.return_value = 42
+    mock_verse_repo = MagicMock()
+    mock_verse_repo.get_verse_by_id.return_value = verse
+    mock_verse_repo.get_verse_by_global_order.return_value = next_verse
+    mock_book_repo = MagicMock()
+    mock_book_repo.get_reference.return_value = {
+        "book_id": 9,
+        "book_name_fr": "Jean",
+        "book_name_en": "John",
+        "chapter_number": 3,
+    }
+    mock_book_repo.get_verse_range.return_value = (50, 150)
+
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseUserRepository", lambda: mock_user_repo)
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseVerseRepository", lambda: mock_verse_repo)
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseBookRepository", lambda: mock_book_repo)
+
+    response = client.get("/verse/today", headers=auth_headers())
+
+    assert response.status_code == 200
+    assert response.json()["next_chapter_id"] == 6
 
 
 def test_get_chapter_without_token_is_rejected():
@@ -91,8 +123,9 @@ def test_mark_verse_read_without_token_is_rejected():
 
 def test_mark_verse_read_advances_progress_and_streak(monkeypatch, user_factory, verse_factory):
     user = user_factory(id="user-1", current_streak=0, longest_streak=0, last_read_at=None)
-    v1 = verse_factory(id=1, number=1, global_order=1)
-    v2 = verse_factory(id=2, number=2, global_order=2)
+    v1 = verse_factory(id=1, chapter_id=1, number=1, global_order=1)
+    v2 = verse_factory(id=2, chapter_id=1, number=2, global_order=2)
+    v3 = verse_factory(id=3, chapter_id=1, number=3, global_order=3)
 
     mock_user_repo = MagicMock()
     mock_user_repo.get_current_verse_id.return_value = 1
@@ -100,14 +133,29 @@ def test_mark_verse_read_advances_progress_and_streak(monkeypatch, user_factory,
 
     mock_verse_repo = MagicMock()
     mock_verse_repo.get_verse_by_id.return_value = v1
-    mock_verse_repo.get_verse_by_global_order.return_value = v2
+    mock_verse_repo.get_verse_by_global_order.side_effect = lambda global_order: {2: v2, 3: v3}[global_order]
+
+    mock_book_repo = MagicMock()
+    mock_book_repo.get_reference.return_value = {
+        "book_id": 9,
+        "book_name_fr": "Jean",
+        "book_name_en": "John",
+        "chapter_number": 1,
+    }
+    mock_book_repo.get_verse_range.return_value = (1, 10)
 
     monkeypatch.setattr("adapters.routers.verse_router.SupabaseUserRepository", lambda: mock_user_repo)
     monkeypatch.setattr("adapters.routers.verse_router.SupabaseVerseRepository", lambda: mock_verse_repo)
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseBookRepository", lambda: mock_book_repo)
 
     response = client.post("/verse/read", headers=auth_headers())
 
     assert response.status_code == 200
-    assert response.json() == {"next_global_order": 2, "streak": {"current": 1, "longest": 1}}
+    body = response.json()
+    assert body["next_global_order"] == 2
+    assert body["streak"] == {"current": 1, "longest": 1}
+    assert body["verse"]["id"] == 2
+    assert body["verse"]["book_name_fr"] == "Jean"
+    assert body["verse"]["next_chapter_id"] == 1
     mock_user_repo.update_progress.assert_called_once_with("user-1", 2)
     mock_user_repo.update_streak.assert_called_once_with("user-1", 1, 1)
