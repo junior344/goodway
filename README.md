@@ -449,13 +449,41 @@ Les achats eux-mêmes sont gérés côté app (SDK `react-native-purchases`, voi
 2. **Google Play Console** (25$ one-time) → créer l'app → Monetization → Subscriptions → un abonnement équivalent
 3. **RevenueCat Dashboard** ([app.revenuecat.com](https://app.revenuecat.com)) → créer un projet → connecter les deux stores (clés API App Store Connect / Google Play) → créer un **Entitlement** (ex: `premium`) → créer une **Offering** avec les produits ci-dessus
 4. **RevenueCat Dashboard → Project Settings → Webhooks** :
-   - URL : `https://<ton-backend-déployé>/webhooks/revenuecat` (⚠️ doit être une URL publique — un webhook ne peut pas joindre `localhost` ou une IP locale, donc ça ne fonctionne qu'une fois le backend déployé, pas en dev local)
+   - URL : `https://api.godofway.com/webhooks/revenuecat` (backend déployé, voir section "Déploiement" ci-dessous)
    - Authorization header value : génère une valeur secrète (ex: `openssl rand -hex 32`) → colle-la ici ET dans `REVENUECAT_WEBHOOK_SECRET`
 5. Remplir `.env` : `REVENUECAT_WEBHOOK_SECRET` (voir `.env.example`)
 
 **Endpoint** : `POST /webhooks/revenuecat` (`adapters/routers/webhook_router.py`) — vérifie le header `Authorization: Bearer <REVENUECAT_WEBHOOK_SECRET>`, puis `use_cases/handle_revenuecat_webhook.py` met à jour l'abonnement pour les événements `INITIAL_PURCHASE`/`RENEWAL`/`PRODUCT_CHANGE`/`UNCANCELLATION`/`NON_RENEWING_PURCHASE`. Les événements `EXPIRATION`/`CANCELLATION` ne font rien : `CheckPlan` compare déjà `plan_expires_at` à la date du jour, l'accès se coupe tout seul sans avoir à repasser `plan` à `"free"`.
 
 > Tant que `REVENUECAT_WEBHOOK_SECRET` n'est pas configuré, le endpoint refuse toute requête (401) — sûr par défaut, pas de risque qu'un appel non authentifié modifie un abonnement.
+
+---
+
+## Déploiement
+
+**Prod** : `https://api.godofway.com` — VPS Hostinger KVM2 (`72.60.88.201`), Ubuntu 24.04.
+
+**Pipeline** (`.github/workflows/ci.yml`) à chaque push/PR :
+1. `test` — `ruff check .` puis `pytest -q`
+2. `docker-build` — vérifie que l'image se build (`docker build .`)
+
+Puis, uniquement sur un push sur `main` (jamais sur une PR) :
+
+3. `push-image` — build l'image et la pousse sur `ghcr.io/junior344/goodway-backend:latest` (+ tag `:<sha>`). Package public (aucun secret dans l'image, les credentials viennent de `.env` sur le VPS à l'exécution).
+4. `deploy` — se connecte en SSH au VPS (utilisateur dédié `deploy`, pas `root`) et lance `docker compose pull && docker compose up -d` dans `/opt/goodway-backend`.
+
+**Sur le VPS** :
+- `/opt/goodway-backend/docker-compose.yml` + `/opt/goodway-backend/.env` (real `SUPABASE_URL`/`SUPABASE_SERVICE_KEY`/`REVENUECAT_WEBHOOK_SECRET`, jamais commité)
+- nginx fait le reverse proxy `api.godofway.com` → `localhost:8000`, HTTPS via Let's Encrypt (renouvellement auto par certbot)
+- Le VPS héberge aussi un autre projet (`pockit-api`, arrêté/mort mais pas supprimé) et un bot Discord (`discord-bot.service`, actif, indépendant) — sans lien avec goodway-backend
+
+**Secrets GitHub Actions** (Settings → Secrets and variables → Actions) : `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (clé privée dédiée, différente de l'accès admin `root`).
+
+**Pour redéployer manuellement** (sans passer par un push) :
+```bash
+ssh deploy@72.60.88.201
+cd /opt/goodway-backend && docker compose pull && docker compose up -d
+```
 
 ---
 
@@ -597,7 +625,7 @@ Objectif : ouvrir l'app à une dimension sociale sobre, publier sur les stores o
 - [ ] Rate limiting sur les endpoints publics
 - [ ] Monitoring avec Sentry (erreurs frontend + backend)
 - [ ] Tests automatisés (pytest pour FastAPI, Jest pour React Native)
-- [ ] CI/CD avec GitHub Actions (lint + tests à chaque push)
+- [x] CI/CD avec GitHub Actions — lint (ruff) + tests à chaque push/PR, build+push de l'image sur ghcr.io et déploiement automatique sur le VPS Hostinger (`api.godofway.com`, HTTPS via Let's Encrypt) à chaque merge sur `main`
 
 ---
 
