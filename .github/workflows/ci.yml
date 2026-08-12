@@ -22,6 +22,13 @@ jobs:
       - run: ruff check .
 
       - run: pytest -q
+        env:
+          # Valeurs bidon : les tests utilisent des repositories fakes (voir
+          # tests/fakes.py), aucun appel réseau réel vers Supabase. Seule la
+          # présence de ces variables est nécessaire pour que
+          # infrastructure/settings.py s'importe sans erreur.
+          SUPABASE_URL: https://ci-placeholder.supabase.co
+          SUPABASE_SERVICE_KEY: ci-placeholder-key
 
   docker-build:
     runs-on: ubuntu-latest
