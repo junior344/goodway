@@ -494,9 +494,9 @@ Objectif : une app qui tourne de bout en bout. Un utilisateur peut s'inscrire, c
 
 **Frontend — App + Finitions**
 
-- [x] Tab Aujourd'hui — verset du jour, bottom sheet chapitre, bouton "Marquer comme lu" branchés sur les vraies données, animation d'intro streak (7 flammes) ; reste : barre de progression globale (%), icônes épingle/stylo (Pointouch)
+- [x] Tab Aujourd'hui — verset du jour, bottom sheet chapitre, bouton "Marquer comme lu", icônes épingle/stylo (Pointouch), animation d'intro streak (7 flammes) — tous branchés
 - [x] Tab Parcours (livre en cours, chapitre:verset, barre de progression globale, streak actuel/record, date de début — toutes réelles)
-- [ ] Tab Pointouch (versets épinglés + journal spirituel — toujours factice ; verrou Premium en place si le plan est bloqué)
+- [x] Tab Pointouch (versets épinglés + journal spirituel — contexte partagé avec Aujourd'hui, filtres, verrou Premium si le plan est bloqué)
 - [x] Tab Profil (dark mode, langue, suppression de compte — tous branchés)
 - [x] Paywall si plan bloqué — pas un gate global : "Approfondir ce verset" et le journal Pointouch redirigent vers `/paywall` si `plan_status` est bloqué, la lecture reste toujours accessible
 - [ ] Micro-interactions (bottom sheet ✓, flamme streak ✓ — reste : barre de progression animée, épinglage)
