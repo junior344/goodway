@@ -514,7 +514,7 @@ Objectif : transformer l'app en produit viable avec de vrais revenus et des fonc
 **Paiement réel**
 
 - [x] Webhook `POST /webhooks/revenuecat` → mise à jour automatique du `plan`/`plan_expires_at` dans Supabase (code prêt, teste par événements simulés — nécessite un backend déployé publiquement + les comptes App Store Connect/Google Play/RevenueCat pour fonctionner réellement, voir section Configuration RevenueCat)
-- [ ] Intégration RevenueCat côté app (SDK installé + hooks prêts côté `goodway-app`, écran d'achat pas encore branché — en attente des produits stores)
+- [x] Intégration RevenueCat côté app — `card.tsx` branché sur `usePurchases` (offres, achat, restauration réels via `react-native-purchases`), testable dès maintenant avec la clé Test Store (`EXPO_PUBLIC_REVENUECAT_TEST_STORE_KEY`, pas de comptes stores requis) ; reste : créer l'Offering/produits dans le Dashboard RevenueCat, et un dev client (Expo Go ne supporte pas le module natif)
 - [ ] Écran d'abonnement natif (Apple Pay / Google Pay)
 - [ ] Gestion des renouvellements, échecs de paiement et résiliations
 
