@@ -69,7 +69,7 @@ FRENCH_NAMES = dict(zip(CANONICAL_ORDER, [
     "Galates", "Éphésiens", "Philippiens", "Colossiens", "1 Thessaloniciens", "2 Thessaloniciens",
     "1 Timothée", "2 Timothée", "Tite", "Philémon", "Hébreux", "Jacques", "1 Pierre", "2 Pierre",
     "1 Jean", "2 Jean", "3 Jean", "Jude", "Apocalypse",
-]))
+], strict=True))
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -251,7 +251,7 @@ def verify(supabase: Client):
     )
     verse_row = jean316[0] if jean316 else None
     if isinstance(verse_row, dict):
-        print(f"\n  Spot check Jean 3:16:")
+        print("\n  Spot check Jean 3:16:")
         print(f"  FR → {verse_row['text_fr']}")
         print(f"  EN → {verse_row['text_en']}")
     else:

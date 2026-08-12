@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta, timezone
-from domain.entities.user import User
 from domain.repositories.user_repository import IUserRepository
 
 TRIAL_DURATION_DAYS = 30

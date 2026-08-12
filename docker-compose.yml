@@ -1,0 +1,7 @@
+services:
+  api:
+    image: ghcr.io/junior344/goodway-backend:latest
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8000:8000"

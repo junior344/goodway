@@ -1,5 +1,4 @@
-from datetime import datetime, timedelta, timezone
-from domain.entities.user import User
+from datetime import datetime, timezone
 from domain.repositories.user_repository import IUserRepository
 
 class UpdateStreak:

@@ -1,0 +1,8 @@
+[tool.ruff.lint]
+# F (pyflakes) et B (bugbear) attrapent des vrais bugs (imports/variables
+# inutilisés, mutable default args, etc.) sans forcer un reformatage complet
+# du code existant (pyupgrade, tri des imports, longueur de ligne...).
+select = ["F", "B"]
+ignore = [
+    "B008",  # Depends(...) en argument par défaut est le pattern FastAPI standard
+]
