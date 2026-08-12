@@ -487,7 +487,7 @@ Objectif : une app qui tourne de bout en bout. Un utilisateur peut s'inscrire, c
 - [x] Écran de connexion Google OAuth
 - [x] Écran email/password (connexion + création de compte, avec nom requis à l'inscription)
 - [x] Récupération de compte (mot de passe oublié, deep link + PKCE)
-- [ ] Détection automatique de la langue système (expo-localization)
+- [x] Détection automatique de la langue système (expo-localization) — appliquée jusqu'à la fin de l'onboarding, remplacée ensuite par le choix manuel (Tab Profil)
 - [x] Onboarding 4 étapes (niveau → testament → livre → confirmation), branché sur les vraies données — recommande toujours Ancien Testament + Genèse (popup si l'utilisateur choisit autre chose)
 - [x] Saisie de carte bancaire simulée (sans vrai paiement)
 - [x] Attribution automatique du plan `trial` à l'inscription
@@ -499,8 +499,8 @@ Objectif : une app qui tourne de bout en bout. Un utilisateur peut s'inscrire, c
 - [x] Tab Pointouch (versets épinglés + journal spirituel — contexte partagé avec Aujourd'hui, filtres, verrou Premium si le plan est bloqué)
 - [x] Tab Profil (dark mode, langue, suppression de compte — tous branchés)
 - [x] Paywall si plan bloqué — pas un gate global : "Approfondir ce verset" et le journal Pointouch redirigent vers `/paywall` si `plan_status` est bloqué, la lecture reste toujours accessible
-- [ ] Micro-interactions (bottom sheet ✓, flamme streak ✓ — reste : barre de progression animée, épinglage)
-- [ ] États vides pour tous les écrans
+- [x] Micro-interactions (bottom sheet ✓, flamme streak ✓, barre de progression animée ✓, épinglage ✓)
+- [x] États vides pour tous les écrans (composant `EmptyState` sur Aujourd'hui, Parcours, Pointouch)
 - [x] Soft delete RGPD (`DELETE /user/me`, confirmation avant l'appel côté app)
 - [ ] Tests Expo Go iOS + Android
 - [ ] Screenshots portfolio
