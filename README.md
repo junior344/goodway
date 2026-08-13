@@ -246,8 +246,10 @@ const lang = Localization.locale.startsWith('fr') ? 'fr' : 'en';
 | `GET` | `/verse/{id}/explanation?language=fr` | "Approfondir ce verset" (IA) — contexte historique, sens théologique, application pratique. Réservé au plan actif (`403` sinon). Généré une seule fois par verset/langue puis mis en cache dans `verse_explanations` — les appels suivants ne retouchent jamais l'API Claude |
 | `GET` | `/user/me` | Profil et statut d'abonnement |
 | `PATCH` | `/user/language` | Changer la langue de l'utilisateur |
+| `PATCH` | `/user/push-token` | Enregistre le token Expo Push de l'appareil — body `{push_token}` |
 | `GET` | `/user/streak` | Données de streak actuelles |
 | `DELETE` | `/user/me` | Soft delete du compte (RGPD) |
+| `POST` | `/notifications/streak-reminders?variant=morning\|evening\|last_call` | Déclenché par cron sur le VPS (3x/jour), pas par l'app — envoie un rappel de série aux utilisateurs n'ayant pas encore lu aujourd'hui. Protégé par `INTERNAL_NOTIFICATIONS_SECRET` |
 | `POST` | `/pointouch/pins` | Épingler un verset |
 | `DELETE` | `/pointouch/pins/{verse_id}` | Désépingler un verset |
 | `GET` | `/pointouch/pins` | Liste des versets épinglés |
@@ -488,6 +490,33 @@ cd /opt/goodway-backend && docker compose pull && docker compose up -d
 
 ---
 
+## Rappels de série (notifications push)
+
+Pas de file de tâches (Redis, Celery...) — volontairement simple : un **cron système sur le VPS** appelle un endpoint protégé 3 fois par jour, qui interroge Supabase pour la liste des utilisateurs à notifier et envoie via l'API Expo Push.
+
+```
+cron (VPS, 3x/jour) → POST /notifications/streak-reminders?variant=... (secret) → SendStreakReminders
+    → user_repo.list_for_streak_reminder()  # push_token non-null, pas lu aujourd'hui (UTC), pas supprimé
+    → pour chacun : ExpoPushNotifier.send(...)  → https://exp.host/--/api/v2/push/send
+    → si "DeviceNotRegistered" → push_token effacé (jamais retenté)
+```
+
+- Le ton du message dépend du créneau (`morning` doux → `evening` direct → `last_call` factuel, "minuit approche") **et** de si l'utilisateur a déjà une série en cours (`current_streak > 0`) ou repart de zéro. Voir `use_cases/send_streak_reminders.py`.
+- Comparaison "déjà lu aujourd'hui" en UTC (comme le reste de la logique de streak, voir `update_streak.py`) — pas de fuseau horaire par utilisateur.
+- L'app enregistre le token via `PATCH /user/push-token` dès la connexion (voir `goodway-app/lib/pushNotifications.ts`) — pas de token tant que l'utilisateur n'a pas accepté les notifications ou tourne dans Expo Go.
+
+**Crontab sur le VPS** (`crontab -e`, utilisateur `deploy`) :
+
+```cron
+0 10 * * * curl -s -X POST "https://api.godofway.com/notifications/streak-reminders?variant=morning"   -H "Authorization: Bearer $INTERNAL_NOTIFICATIONS_SECRET"
+0 18 * * * curl -s -X POST "https://api.godofway.com/notifications/streak-reminders?variant=evening"   -H "Authorization: Bearer $INTERNAL_NOTIFICATIONS_SECRET"
+30 21 * * * curl -s -X POST "https://api.godofway.com/notifications/streak-reminders?variant=last_call" -H "Authorization: Bearer $INTERNAL_NOTIFICATIONS_SECRET"
+```
+
+(Heures UTC — le VPS tourne en UTC ; à ajuster si l'heure système change.)
+
+---
+
 ## Roadmap
 
 ### V1 — Les fondations (3 mois)
@@ -557,11 +586,9 @@ Objectif : transformer l'app en produit viable avec de vrais revenus et des fonc
 
 **Notifications push**
 
-- [ ] Intégration Redis (file de tâches pour les notifications)
-- [ ] Notification quotidienne configurable (heure choisie par l'utilisateur)
-- [ ] Notification de rappel si le verset du jour n'a pas été lu
+- [x] Rappel de série 3x/jour si le verset du jour n'a pas été lu — pas de file Redis, juste un cron VPS + `POST /notifications/streak-reminders` (voir section "Rappels de série" ci-dessous). Ton de plus en plus direct sur la journée, jamais culpabilisant (texte factuel : temps restant)
+- [ ] Notification quotidienne à une heure configurable par l'utilisateur (actuellement 3 créneaux fixes, mêmes pour tous)
 - [ ] Notification de félicitations aux milestones de streak (7, 30, 100 jours)
-- [ ] Nouvelle colonne dans `users` : `notification_time TEXT`
 
 **Langues supplémentaires**
 

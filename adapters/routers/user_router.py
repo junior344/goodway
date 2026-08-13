@@ -9,6 +9,7 @@ from infrastructure.auth import get_current_user_id
 from use_cases.delete_account import DeleteAccount
 from use_cases.get_streak import GetStreak
 from use_cases.get_user_profile import GetUserProfile
+from use_cases.register_push_token import RegisterPushToken
 from use_cases.start_onboarding import StartOnboarding
 from use_cases.update_language import UpdateLanguage
 
@@ -22,6 +23,10 @@ class UpdateLanguageRequest(BaseModel):
 class StartOnboardingRequest(BaseModel):
     level: Literal["never", "some", "regular"]
     book_id: int
+
+
+class RegisterPushTokenRequest(BaseModel):
+    push_token: str
 
 
 @router.get("/me")
@@ -46,6 +51,13 @@ def get_streak(user_id: str = Depends(get_current_user_id)):
 def start_onboarding(request: StartOnboardingRequest, user_id: str = Depends(get_current_user_id)):
     use_case = StartOnboarding(user_repo=SupabaseUserRepository(), book_repo=SupabaseBookRepository())
     use_case.execute(user_id, request.level, request.book_id)
+    return {"status": "ok"}
+
+
+@router.patch("/push-token")
+def register_push_token(request: RegisterPushTokenRequest, user_id: str = Depends(get_current_user_id)):
+    use_case = RegisterPushToken(user_repo=SupabaseUserRepository())
+    use_case.execute(user_id, request.push_token)
     return {"status": "ok"}
 
 

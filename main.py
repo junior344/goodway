@@ -1,6 +1,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from adapters.routers import verse_router, auth_router, pointouch_router, user_router, book_router, webhook_router
+from adapters.routers import (
+    verse_router,
+    auth_router,
+    pointouch_router,
+    user_router,
+    book_router,
+    webhook_router,
+    notifications_router,
+)
 
 app = FastAPI(
     title="GoodWay API",
@@ -25,6 +33,7 @@ app.include_router(pointouch_router.router, prefix="/pointouch", tags=["Pointouc
 app.include_router(user_router.router, prefix="/user", tags=["User"])
 app.include_router(book_router.router, prefix="/books", tags=["Books"])
 app.include_router(webhook_router.router, prefix="/webhooks", tags=["Webhooks"])
+app.include_router(notifications_router.router, prefix="/notifications", tags=["Notifications"])
 
 @app.get("/")
 def root():

@@ -11,6 +11,7 @@ from domain.entities.verse_explanation import VerseExplanation
 from domain.repositories.book_repository import IBookRepository
 from domain.repositories.journal_entry_repository import IJournalEntryRepository
 from domain.repositories.pinned_verse_repository import IPinnedVerseRepository
+from domain.repositories.push_notifier import IPushNotifier
 from domain.repositories.user_repository import IUserRepository
 from domain.repositories.verse_explainer import IVerseExplainer
 from domain.repositories.verse_explanation_repository import IVerseExplanationRepository
@@ -48,6 +49,7 @@ class FakeUserRepository(IUserRepository):
         self.update_subscription_calls: List[Tuple[str, str, Optional[datetime]]] = []
         self.create_progress_calls: List[Tuple[str, int]] = []
         self.update_level_calls: List[Tuple[str, str]] = []
+        self.update_push_token_calls: List[Tuple[str, Optional[str]]] = []
 
     def get_by_id(self, user_id: str) -> User:
         if user_id not in self._users:
@@ -137,6 +139,21 @@ class FakeUserRepository(IUserRepository):
         user = self._users[user_id]
         self._users[user_id] = replace(user, deleted_at=datetime.now(timezone.utc))
 
+    def update_push_token(self, user_id: str, push_token: Optional[str]) -> None:
+        self.update_push_token_calls.append((user_id, push_token))
+        user = self._users[user_id]
+        self._users[user_id] = replace(user, push_token=push_token)
+
+    def list_for_streak_reminder(self) -> List[User]:
+        today = datetime.now(timezone.utc).date()
+        return [
+            u
+            for u in self._users.values()
+            if u.push_token
+            and u.deleted_at is None
+            and (u.last_read_at is None or u.last_read_at.date() < today)
+        ]
+
 
 class FakePinnedVerseRepository(IPinnedVerseRepository):
     def __init__(self):
@@ -215,6 +232,16 @@ class FakeVerseExplainer(IVerseExplainer):
     def generate(self, reference: str, text: str, language: str) -> str:
         self.calls.append((reference, text, language))
         return self.response
+
+
+class FakePushNotifier(IPushNotifier):
+    def __init__(self, invalid_tokens: Optional[List[str]] = None):
+        self._invalid_tokens = set(invalid_tokens or [])
+        self.calls: List[Tuple[str, str, str]] = []
+
+    def send(self, push_token: str, title: str, body: str) -> bool:
+        self.calls.append((push_token, title, body))
+        return push_token not in self._invalid_tokens
 
 
 class FakeBookRepository(IBookRepository):

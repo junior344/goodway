@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from domain.entities.user import User
 from domain.repositories.user_repository import IUserRepository
@@ -34,6 +34,7 @@ def _to_user(data: Dict[str, Any]) -> User:
         last_read_at=_parse_datetime(data.get("last_read_at")),
         created_at=_parse_datetime(data.get("created_at")),
         deleted_at=_parse_datetime(data.get("deleted_at")),
+        push_token=data.get("push_token"),
     )
 
 
@@ -183,3 +184,25 @@ class SupabaseUserRepository(IUserRepository):
         supabase.table("users").update({
             "deleted_at": datetime.now(timezone.utc).isoformat()
         }).eq("id", user_id).execute()
+
+    def update_push_token(self, user_id: str, push_token: Optional[str]) -> None:
+        supabase = get_supabase()
+        supabase.table("users").update({
+            "push_token": push_token
+        }).eq("id", user_id).execute()
+
+    def list_for_streak_reminder(self) -> List[User]:
+        supabase = get_supabase()
+        start_of_today = datetime.now(timezone.utc).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ).isoformat()
+        data = (
+            supabase.table("users")
+            .select("*")
+            .not_.is_("push_token", "null")
+            .is_("deleted_at", "null")
+            .or_(f"last_read_at.is.null,last_read_at.lt.{start_of_today}")
+            .execute()
+            .data
+        )
+        return [_to_user(u) for u in data if isinstance(u, dict)]

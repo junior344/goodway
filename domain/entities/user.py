@@ -18,3 +18,4 @@ class User:
     last_read_at: Optional[datetime]
     created_at: Optional[datetime]
     deleted_at: Optional[datetime]
+    push_token: Optional[str] = None

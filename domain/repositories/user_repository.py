@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 from domain.entities.user import User
 
 class IUserRepository(ABC):
@@ -62,4 +62,13 @@ class IUserRepository(ABC):
 
     @abstractmethod
     def soft_delete(self, user_id: str) -> None:
+        pass
+
+    @abstractmethod
+    def update_push_token(self, user_id: str, push_token: Optional[str]) -> None:
+        pass
+
+    @abstractmethod
+    def list_for_streak_reminder(self) -> List[User]:
+        """Utilisateurs avec un push token enregistré n'ayant pas encore lu aujourd'hui (UTC)."""
         pass
