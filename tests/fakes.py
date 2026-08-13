@@ -7,10 +7,13 @@ from domain.entities.journal_entry import JournalEntry
 from domain.entities.pinned_verse import PinnedVerse
 from domain.entities.user import User
 from domain.entities.verse import Verse
+from domain.entities.verse_explanation import VerseExplanation
 from domain.repositories.book_repository import IBookRepository
 from domain.repositories.journal_entry_repository import IJournalEntryRepository
 from domain.repositories.pinned_verse_repository import IPinnedVerseRepository
 from domain.repositories.user_repository import IUserRepository
+from domain.repositories.verse_explainer import IVerseExplainer
+from domain.repositories.verse_explanation_repository import IVerseExplanationRepository
 from domain.repositories.verse_repository import IVerseRepository
 
 
@@ -181,6 +184,37 @@ class FakeJournalEntryRepository(IJournalEntryRepository):
 
     def delete_entry(self, user_id: str, entry_id: int) -> None:
         self._entries = [e for e in self._entries if not (e.id == entry_id and e.user_id == user_id)]
+
+
+class FakeVerseExplanationRepository(IVerseExplanationRepository):
+    def __init__(self):
+        self._by_key: Dict[Tuple[int, str], VerseExplanation] = {}
+        self._next_id = 1
+
+    def find_by_verse_and_language(self, verse_id: int, language: str) -> Optional[VerseExplanation]:
+        return self._by_key.get((verse_id, language))
+
+    def save(self, verse_id: int, language: str, content: str) -> VerseExplanation:
+        explanation = VerseExplanation(
+            id=self._next_id,
+            verse_id=verse_id,
+            language=language,
+            content=content,
+            generated_at=datetime.now(timezone.utc),
+        )
+        self._next_id += 1
+        self._by_key[(verse_id, language)] = explanation
+        return explanation
+
+
+class FakeVerseExplainer(IVerseExplainer):
+    def __init__(self, response: str = "Explication générée."):
+        self.response = response
+        self.calls: List[Tuple[str, str, str]] = []
+
+    def generate(self, reference: str, text: str, language: str) -> str:
+        self.calls.append((reference, text, language))
+        return self.response
 
 
 class FakeBookRepository(IBookRepository):

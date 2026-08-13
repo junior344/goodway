@@ -12,5 +12,8 @@ class Settings(BaseSettings):
     # Optionnel tant que RevenueCat n'est pas configuré : le webhook refuse
     # alors toute requête (voir adapters/routers/webhook_router.py).
     revenuecat_webhook_secret: Optional[str] = None
+    # Clé API Anthropic pour "Approfondir ce verset" (voir adapters/services/anthropic_verse_explainer.py).
+    # Optionnelle tant que la fonctionnalité n'est pas configurée.
+    anthropic_api_key: Optional[str] = None
 
 settings = Settings()  # pyright: ignore[reportCallIssue] — champs fournis par .env à l'exécution

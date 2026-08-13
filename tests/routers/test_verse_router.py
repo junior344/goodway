@@ -1,7 +1,9 @@
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
 
+from domain.entities.verse_explanation import VerseExplanation
 from main import app
 from tests.routers._auth_helper import auth_headers
 
@@ -159,3 +161,38 @@ def test_mark_verse_read_advances_progress_and_streak(monkeypatch, user_factory,
     assert body["verse"]["next_chapter_id"] == 1
     mock_user_repo.update_progress.assert_called_once_with("user-1", 2)
     mock_user_repo.update_streak.assert_called_once_with("user-1", 1, 1)
+
+
+def test_get_verse_explanation_blocked_plan_is_forbidden(monkeypatch, user_factory):
+    user = user_factory(id="user-1", plan="free", trial_started_at=None, plan_expires_at=None)
+    mock_user_repo = MagicMock()
+    mock_user_repo.get_by_id.return_value = user
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseUserRepository", lambda: mock_user_repo)
+
+    response = client.get("/verse/16/explanation", headers=auth_headers())
+
+    assert response.status_code == 403
+
+
+def test_get_verse_explanation_active_plan_returns_cached_explanation(monkeypatch, user_factory):
+    user = user_factory(id="user-1", plan="trial", trial_started_at=datetime.now(timezone.utc) - timedelta(days=1))
+    mock_user_repo = MagicMock()
+    mock_user_repo.get_by_id.return_value = user
+
+    cached = VerseExplanation(
+        id=1, verse_id=16, language="fr", content="Explication en cache.", generated_at=datetime.now(timezone.utc)
+    )
+    mock_explanation_repo = MagicMock()
+    mock_explanation_repo.find_by_verse_and_language.return_value = cached
+    mock_explainer = MagicMock()
+
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseUserRepository", lambda: mock_user_repo)
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseVerseExplanationRepository", lambda: mock_explanation_repo)
+    monkeypatch.setattr("adapters.routers.verse_router.AnthropicVerseExplainer", lambda: mock_explainer)
+
+    response = client.get("/verse/16/explanation?language=fr", headers=auth_headers())
+
+    assert response.status_code == 200
+    assert response.json()["content"] == "Explication en cache."
+    mock_explanation_repo.find_by_verse_and_language.assert_called_once_with(16, "fr")
+    mock_explainer.generate.assert_not_called()

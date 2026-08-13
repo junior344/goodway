@@ -81,7 +81,7 @@ goodway-backend/
 │   │   ├── supabase_book_repo.py  # IBookRepository → Supabase
 │   │   └── supabase_user_repo.py  # IUserRepository → Supabase
 │   └── routers/
-│       ├── verse_router.py        # GET /verse/today, GET /verse/chapter, POST /verse/read
+│       ├── verse_router.py        # GET /verse/today, GET /verse/chapter, POST /verse/read, GET /verse/:id/explanation
 │       ├── book_router.py         # GET /books, GET /books/:id/first-verse
 │       ├── auth_router.py         # POST /auth/verify
 │       ├── user_router.py         # GET /user/me, POST /user/onboarding, etc.
@@ -243,6 +243,7 @@ const lang = Localization.locale.startsWith('fr') ? 'fr' : 'en';
 | `GET` | `/verse/today` | Verset du jour selon la progression + langue (réponse enrichie avec `book_name_fr`/`book_name_en`/`chapter_number`) |
 | `GET` | `/verse/chapter/{chapter_id}` | Tous les versets d'un chapitre, avec la référence livre/chapitre |
 | `POST` | `/verse/read` | Marquer le verset comme lu (avance la progression verset par verset — passe au livre suivant automatiquement via `global_order` — + met à jour le streak) |
+| `GET` | `/verse/{id}/explanation?language=fr` | "Approfondir ce verset" (IA) — contexte historique, sens théologique, application pratique. Réservé au plan actif (`403` sinon). Généré une seule fois par verset/langue puis mis en cache dans `verse_explanations` — les appels suivants ne retouchent jamais l'API Claude |
 | `GET` | `/user/me` | Profil et statut d'abonnement |
 | `PATCH` | `/user/language` | Changer la langue de l'utilisateur |
 | `GET` | `/user/streak` | Données de streak actuelles |
@@ -548,19 +549,11 @@ Objectif : transformer l'app en produit viable avec de vrais revenus et des fonc
 
 **IA — "Approfondir ce verset"**
 
-- [ ] Bouton "Approfondir ce verset" sur l'écran Aujourd'hui
-- [ ] Appel Claude API avec prompt spécialisé (contexte historique, sens théologique, application pratique)
-- [ ] Mise en cache des explications dans Supabase pour éviter les appels répétés
-- [ ] Nouvelle table :
-  ```sql
-  verse_explanations (
-    id SERIAL PRIMARY KEY,
-    verse_id INT → verses(id),
-    language TEXT,
-    content TEXT,
-    generated_at TIMESTAMP
-  )
-  ```
+- [x] Bouton "Approfondir ce verset" sur l'écran Aujourd'hui — branché
+- [x] Appel Claude API (`claude-opus-5`) avec prompt spécialisé (contexte historique, sens théologique, application pratique), voir `adapters/services/anthropic_verse_explainer.py`
+- [x] Mise en cache des explications dans Supabase — un verset/langue n'est jamais expliqué deux fois par l'IA, `use_cases/get_verse_explanation.py`
+- [x] Table `verse_explanations` (`verse_id`, `language`, `content`, `generated_at`, unique par `verse_id`+`language`) — `migrations/0005_add_verse_explanations.sql`
+- [ ] Nécessite `ANTHROPIC_API_KEY` dans `.env` (console.anthropic.com) — sans ça l'endpoint échoue en 500
 
 **Notifications push**
 
