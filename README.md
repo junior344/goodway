@@ -587,12 +587,11 @@ Objectif : transformer l'app en produit viable avec de vrais revenus et des fonc
 **Notifications push**
 
 - [x] Rappel de série 3x/jour si le verset du jour n'a pas été lu — pas de file Redis, juste un cron VPS + `POST /notifications/streak-reminders` (voir section "Rappels de série" ci-dessous). Ton de plus en plus direct sur la journée, jamais culpabilisant (texte factuel : temps restant)
-- [ ] Notification quotidienne à une heure configurable par l'utilisateur (actuellement 3 créneaux fixes, mêmes pour tous)
+- [ ] Rappels calés sur l'horloge locale de l'utilisateur — pas de réglage manuel, l'app ne doit rien demander à l'utilisateur. Actuellement les 3 créneaux sont en UTC fixe, donc décalés pour tout utilisateur hors Europe : il faut stocker le fuseau horaire (offset) à l'inscription/connexion et adapter l'heure d'envoi par utilisateur
 - [ ] Notification de félicitations aux milestones de streak (7, 30, 100 jours)
 
 **Langues supplémentaires**
 
-- [ ] Espagnol (RVR1960 — domaine public)
 - [ ] Néerlandais (NBG51 — domaine public)
 - [ ] Ajout des colonnes `text_es` et `text_nl` dans la table `verses`
 - [ ] Mise à jour du script populate_db.py pour les nouvelles langues
@@ -627,17 +626,23 @@ Objectif : ouvrir l'app à une dimension sociale sobre, publier sur les stores o
 
 **Améliorations Pointouch (V3)**
 
+- [ ] Partage de série en story (Instagram) : carte générée à la milestone atteinte ("2 semaines sans coupure 🔥") — priorité, plus intéressant que les stats
+- [ ] Partage d'un verset en story/à des amis (image générée, sans exposer le journal)
 - [ ] Export PDF du journal spirituel complet (résumé illustré du parcours)
-- [ ] Statistiques avancées : graphe de lecture par mois, livres complétés, record de streak
 - [ ] Recherche full-text dans les notes et versets épinglés
 - [ ] Rappels personnalisés liés aux versets épinglés ("Relis ce verset dans 7 jours")
-- [ ] Partage d'un verset épinglé ou d'une note (image générée, sans exposer le journal)
 
 **Plans de lecture thématiques**
 
 - [ ] Plans alternatifs au parcours chronologique (ex: "La vie de Jésus", "Les Psaumes en 30 jours")
 - [ ] Nouvelle table `reading_plans` avec les versets dans l'ordre du plan
 - [ ] L'utilisateur peut switcher entre son parcours principal et un plan thématique
+
+**Langues supplémentaires (V3)**
+
+- [ ] Espagnol (RVR1960 — domaine public) — repoussé de V2 à V3, marché potentiellement plus gros que l'anglais, coût technique faible (même mécanique que fr/en)
+- [ ] Ajout de la colonne `text_es` dans la table `verses`
+- [ ] Mise à jour du script `populate_db.py` et du CHECK constraint sur `users.language`
 
 **Améliorations techniques**
 
