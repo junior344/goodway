@@ -6,7 +6,11 @@ from adapters.repositories.supabase_book_repo import SupabaseBookRepository
 from adapters.repositories.supabase_verse_explanation_repo import SupabaseVerseExplanationRepository
 from adapters.repositories.supabase_verse_repo import SupabaseVerseRepository
 from adapters.repositories.supabase_user_repo import SupabaseUserRepository
-from adapters.services.anthropic_verse_explainer import AnthropicVerseExplainer, VerseExplanationRefusedError
+from adapters.services.anthropic_verse_explainer import (
+    AnthropicVerseExplainer,
+    VerseExplanationRefusedError,
+    VerseExplanationUnavailableError,
+)
 from domain.entities.verse import Verse
 from domain.repositories.book_repository import IBookRepository
 from domain.repositories.verse_repository import IVerseRepository
@@ -75,6 +79,11 @@ def get_verse_explanation(verse_id: int, language: str = "fr", user_id: str = De
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Impossible de générer une explication pour ce verset. Réessaie.",
+        ) from None
+    except VerseExplanationUnavailableError:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Le service d'IA est temporairement indisponible. Réessaie plus tard.",
         ) from None
     return asdict(explanation)
 
