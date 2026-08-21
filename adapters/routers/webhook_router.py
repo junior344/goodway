@@ -1,3 +1,4 @@
+import hmac
 from typing import Any, Dict
 
 from fastapi import APIRouter, Header, HTTPException, status
@@ -11,7 +12,12 @@ router = APIRouter()
 
 @router.post("/revenuecat")
 def revenuecat_webhook(payload: Dict[str, Any], authorization: str = Header(default="")):
-    if not settings.revenuecat_webhook_secret or authorization != f"Bearer {settings.revenuecat_webhook_secret}":
+    expected = f"Bearer {settings.revenuecat_webhook_secret}" if settings.revenuecat_webhook_secret else None
+    # hmac.compare_digest plutôt que != : une comparaison de chaînes standard
+    # s'arrête au premier caractère différent, ce qui fuite (par timing) combien
+    # de caractères du secret sont corrects — non exploitable à distance de façon
+    # réaliste ici, mais compare_digest est la pratique correcte pour un secret.
+    if not expected or not hmac.compare_digest(authorization, expected):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Signature webhook invalide")
 
     event = payload.get("event") or {}

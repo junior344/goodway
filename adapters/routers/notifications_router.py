@@ -1,3 +1,4 @@
+import hmac
 from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException, status
@@ -16,7 +17,8 @@ def send_streak_reminders(
     authorization: str = Header(default=""),
 ):
     """Déclenché par cron sur le VPS (3x/jour) — pas un endpoint utilisateur."""
-    if not settings.internal_notifications_secret or authorization != f"Bearer {settings.internal_notifications_secret}":
+    expected = f"Bearer {settings.internal_notifications_secret}" if settings.internal_notifications_secret else None
+    if not expected or not hmac.compare_digest(authorization, expected):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Secret invalide")
 
     use_case = SendStreakReminders(user_repo=SupabaseUserRepository(), notifier=ExpoPushNotifier())
