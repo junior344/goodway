@@ -1,15 +1,17 @@
 from dataclasses import asdict
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 
 from adapters.repositories.supabase_book_repo import SupabaseBookRepository
 from adapters.repositories.supabase_journal_entry_repo import SupabaseJournalEntryRepository
 from adapters.repositories.supabase_pinned_verse_repo import SupabasePinnedVerseRepository
+from adapters.repositories.supabase_user_repo import SupabaseUserRepository
 from adapters.repositories.supabase_verse_repo import SupabaseVerseRepository
 from infrastructure.auth import get_current_user_id
 from use_cases.add_journal_entry import AddJournalEntry
+from use_cases.check_plan import CheckPlan
 from use_cases.delete_journal_entry import DeleteJournalEntry
 from use_cases.list_journal_entries import ListJournalEntries
 from use_cases.list_pinned_verses import ListPinnedVerses
@@ -19,13 +21,26 @@ from use_cases.unpin_verse import UnpinVerse
 router = APIRouter()
 
 
+def require_active_plan(user_id: str = Depends(get_current_user_id)) -> str:
+    """Pointouch (épinglés + journal) est réservé au plan actif — la redirection
+    vers /paywall côté app n'est qu'une UX, pas une protection : sans ce garde,
+    n'importe quel client pouvait appeler ces endpoints directement en contournant
+    le paywall (seul GET /verse/{id}/explanation était protégé côté serveur)."""
+    plan_status = CheckPlan(user_repo=SupabaseUserRepository()).execute(user_id)
+    if plan_status != "active":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Fonctionnalité réservée au plan actif")
+    return user_id
+
+
 class PinVerseRequest(BaseModel):
     verse_id: int
 
 
 class AddJournalEntryRequest(BaseModel):
     verse_id: int
-    content: str
+    # Limite arbitraire mais generaliste : evite qu'un client (bugue ou malveillant)
+    # ne stocke des blobs de texte demesures dans journal_entries.
+    content: str = Field(min_length=1, max_length=5000)
 
 
 def _attach_verse_details(entries: List[Any]) -> List[Dict[str, Any]]:
@@ -60,40 +75,40 @@ def _attach_verse_details(entries: List[Any]) -> List[Dict[str, Any]]:
 
 
 @router.post("/pins")
-def pin_verse(request: PinVerseRequest, user_id: str = Depends(get_current_user_id)):
+def pin_verse(request: PinVerseRequest, user_id: str = Depends(require_active_plan)):
     use_case = PinVerse(pinned_verse_repo=SupabasePinnedVerseRepository())
     pin = use_case.execute(user_id, request.verse_id)
     return _attach_verse_details([pin])[0]
 
 
 @router.delete("/pins/{verse_id}")
-def unpin_verse(verse_id: int, user_id: str = Depends(get_current_user_id)):
+def unpin_verse(verse_id: int, user_id: str = Depends(require_active_plan)):
     use_case = UnpinVerse(pinned_verse_repo=SupabasePinnedVerseRepository())
     use_case.execute(user_id, verse_id)
     return {"status": "ok"}
 
 
 @router.get("/pins")
-def list_pins(user_id: str = Depends(get_current_user_id)):
+def list_pins(user_id: str = Depends(require_active_plan)):
     use_case = ListPinnedVerses(pinned_verse_repo=SupabasePinnedVerseRepository())
     return _attach_verse_details(use_case.execute(user_id))
 
 
 @router.post("/journal")
-def add_journal_entry(request: AddJournalEntryRequest, user_id: str = Depends(get_current_user_id)):
+def add_journal_entry(request: AddJournalEntryRequest, user_id: str = Depends(require_active_plan)):
     use_case = AddJournalEntry(journal_entry_repo=SupabaseJournalEntryRepository())
     entry = use_case.execute(user_id, request.verse_id, request.content)
     return _attach_verse_details([entry])[0]
 
 
 @router.get("/journal")
-def list_journal_entries(user_id: str = Depends(get_current_user_id)):
+def list_journal_entries(user_id: str = Depends(require_active_plan)):
     use_case = ListJournalEntries(journal_entry_repo=SupabaseJournalEntryRepository())
     return _attach_verse_details(use_case.execute(user_id))
 
 
 @router.delete("/journal/{entry_id}")
-def delete_journal_entry(entry_id: int, user_id: str = Depends(get_current_user_id)):
+def delete_journal_entry(entry_id: int, user_id: str = Depends(require_active_plan)):
     use_case = DeleteJournalEntry(journal_entry_repo=SupabaseJournalEntryRepository())
     use_case.execute(user_id, entry_id)
     return {"status": "ok"}
