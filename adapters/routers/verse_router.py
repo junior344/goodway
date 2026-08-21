@@ -83,7 +83,7 @@ def get_verse_explanation(verse_id: int, language: str = "fr", user_id: str = De
     except VerseExplanationUnavailableError:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Le service d'IA est temporairement indisponible. Réessaie plus tard.",
+            detail="Le service est temporairement indisponible. Réessaie plus tard.",
         ) from None
     return asdict(explanation)
 
