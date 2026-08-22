@@ -34,15 +34,30 @@ def test_pin_requires_auth():
     assert response.status_code == 422
 
 
-def test_pointouch_blocked_plan_is_forbidden(monkeypatch, user_factory):
+def test_writing_with_blocked_plan_is_forbidden(monkeypatch, user_factory):
+    # Ecrire (epingler/ajouter une note) reste reserve au plan actif — mais lire
+    # (GET /pins, GET /journal) doit rester ouvert, voir test_list_pins_works_with_blocked_plan.
     user = user_factory(id="user-1", plan="free", trial_started_at=None, plan_expires_at=None)
     mock_user_repo = MagicMock()
     mock_user_repo.get_by_id.return_value = user
     monkeypatch.setattr("adapters.routers.pointouch_router.SupabaseUserRepository", lambda: mock_user_repo)
 
-    response = client.get("/pointouch/pins", headers=auth_headers())
+    response = client.post("/pointouch/pins", json={"verse_id": 42}, headers=auth_headers())
 
     assert response.status_code == 403
+
+
+def test_list_pins_works_with_blocked_plan(monkeypatch):
+    # La consultation de Pointouch reste accessible meme plan bloque : l'app
+    # affiche le contenu existant derriere un filtre non-interactif plutot
+    # qu'un ecran de blocage plein — donc pas de gate CheckPlan ici.
+    mock_repo = MagicMock()
+    mock_repo.list_by_user.return_value = []
+    monkeypatch.setattr("adapters.routers.pointouch_router.SupabasePinnedVerseRepository", lambda: mock_repo)
+
+    response = client.get("/pointouch/pins", headers=auth_headers())
+
+    assert response.status_code == 200
 
 
 def test_pin_verse_uses_authenticated_user(monkeypatch, verse_factory, user_factory):
@@ -77,8 +92,7 @@ def test_unpin_verse_uses_authenticated_user(monkeypatch, user_factory):
     mock_repo.unpin.assert_called_once_with("user-1", 42)
 
 
-def test_list_pins_uses_authenticated_user(monkeypatch, user_factory):
-    _mock_active_plan_user(monkeypatch, user_factory)
+def test_list_pins_uses_authenticated_user(monkeypatch):
     mock_repo = MagicMock()
     mock_repo.list_by_user.return_value = []
     monkeypatch.setattr("adapters.routers.pointouch_router.SupabasePinnedVerseRepository", lambda: mock_repo)
@@ -90,8 +104,7 @@ def test_list_pins_uses_authenticated_user(monkeypatch, user_factory):
     mock_repo.list_by_user.assert_called_once_with("user-1")
 
 
-def test_list_pins_attaches_verse_details(monkeypatch, verse_factory, user_factory):
-    _mock_active_plan_user(monkeypatch, user_factory)
+def test_list_pins_attaches_verse_details(monkeypatch, verse_factory):
     pinned = PinnedVerse(id=1, user_id="user-1", verse_id=42, pinned_at=datetime.now(timezone.utc))
     verse = verse_factory(id=42, chapter_id=5, number=16)
     mock_repo = MagicMock()
@@ -133,8 +146,7 @@ def test_add_journal_entry_uses_authenticated_user(monkeypatch, verse_factory, u
     mock_repo.add_entry.assert_called_once_with("user-1", 7, "note")
 
 
-def test_list_journal_entries_uses_authenticated_user(monkeypatch, user_factory):
-    _mock_active_plan_user(monkeypatch, user_factory)
+def test_list_journal_entries_uses_authenticated_user(monkeypatch):
     mock_repo = MagicMock()
     mock_repo.list_by_user.return_value = []
     monkeypatch.setattr("adapters.routers.pointouch_router.SupabaseJournalEntryRepository", lambda: mock_repo)
