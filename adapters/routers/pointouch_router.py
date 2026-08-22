@@ -22,10 +22,12 @@ router = APIRouter()
 
 
 def require_active_plan(user_id: str = Depends(get_current_user_id)) -> str:
-    """Pointouch (épinglés + journal) est réservé au plan actif — la redirection
-    vers /paywall côté app n'est qu'une UX, pas une protection : sans ce garde,
-    n'importe quel client pouvait appeler ces endpoints directement en contournant
-    le paywall (seul GET /verse/{id}/explanation était protégé côté serveur)."""
+    """Ecrire dans Pointouch (épingler, ajouter/supprimer une note) est réservé
+    au plan actif — la consultation (GET /pins, GET /journal) reste ouverte à
+    tous : l'app affiche le contenu existant derriere un filtre non-interactif
+    plutôt qu'un ecran de blocage plein, donc les lectures ne doivent pas
+    renvoyer 403. Sans ce garde sur les écritures, n'importe quel client pouvait
+    appeler ces endpoints directement en contournant le paywall cote app."""
     plan_status = CheckPlan(user_repo=SupabaseUserRepository()).execute(user_id)
     if plan_status != "active":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Fonctionnalité réservée au plan actif")
@@ -89,7 +91,7 @@ def unpin_verse(verse_id: int, user_id: str = Depends(require_active_plan)):
 
 
 @router.get("/pins")
-def list_pins(user_id: str = Depends(require_active_plan)):
+def list_pins(user_id: str = Depends(get_current_user_id)):
     use_case = ListPinnedVerses(pinned_verse_repo=SupabasePinnedVerseRepository())
     return _attach_verse_details(use_case.execute(user_id))
 
@@ -102,7 +104,7 @@ def add_journal_entry(request: AddJournalEntryRequest, user_id: str = Depends(re
 
 
 @router.get("/journal")
-def list_journal_entries(user_id: str = Depends(require_active_plan)):
+def list_journal_entries(user_id: str = Depends(get_current_user_id)):
     use_case = ListJournalEntries(journal_entry_repo=SupabaseJournalEntryRepository())
     return _attach_verse_details(use_case.execute(user_id))
 
