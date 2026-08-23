@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -26,7 +26,9 @@ class StartOnboardingRequest(BaseModel):
 
 
 class RegisterPushTokenRequest(BaseModel):
-    push_token: str
+    # None = desenregistrement (l'utilisateur desactive les rappels de lecture
+    # depuis le Profil) — le cron ne cible que les push_token non-null.
+    push_token: Optional[str] = None
 
 
 @router.get("/me")
