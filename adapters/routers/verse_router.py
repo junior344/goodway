@@ -51,7 +51,16 @@ def _enrich_verse(verse: Verse, verse_repo: IVerseRepository, book_repo: IBookRe
 def get_today_verse(user_id: str = Depends(get_current_user_id)):
     verse_repo = SupabaseVerseRepository()
     use_case = GetDailyVerse(verse_repo=verse_repo, user_repo=SupabaseUserRepository())
-    verse = use_case.execute(user_id)
+    try:
+        verse = use_case.execute(user_id)
+    except ValueError:
+        # Pas encore de user_progress (onboarding pas termine) — cas attendu,
+        # pas une panne serveur. Le frontend ne devrait de toute facon pas
+        # appeler cet endpoint avant la fin de l'onboarding.
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Onboarding pas encore terminé.",
+        ) from None
     return _enrich_verse(verse, verse_repo, SupabaseBookRepository())
 
 @router.get("/chapter/{chapter_id}")
@@ -94,7 +103,13 @@ def mark_verse_read(user_id: str = Depends(get_current_user_id)):
         user_repo=SupabaseUserRepository(),
         verse_repo=verse_repo,
     )
-    result = use_case.execute(user_id)
+    try:
+        result = use_case.execute(user_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Onboarding pas encore terminé.",
+        ) from None
     return {
         "next_global_order": result["next_global_order"],
         "streak": result["streak"],

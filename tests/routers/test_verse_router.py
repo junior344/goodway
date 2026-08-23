@@ -86,6 +86,18 @@ def test_get_today_verse_next_chapter_id_differs_at_chapter_boundary(monkeypatch
     assert response.json()["next_chapter_id"] == 6
 
 
+def test_get_today_verse_without_onboarding_is_not_found(monkeypatch):
+    # Aucune ligne user_progress tant que l'onboarding n'est pas termine —
+    # doit renvoyer une 404 propre, jamais un 500 (voir get_current_verse_id).
+    mock_user_repo = MagicMock()
+    mock_user_repo.get_current_verse_id.side_effect = ValueError("Progression introuvable")
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseUserRepository", lambda: mock_user_repo)
+
+    response = client.get("/verse/today", headers=auth_headers())
+
+    assert response.status_code == 404
+
+
 def test_get_chapter_without_token_is_rejected():
     response = client.get("/verse/chapter/5")
     assert response.status_code == 422
@@ -161,6 +173,16 @@ def test_mark_verse_read_advances_progress_and_streak(monkeypatch, user_factory,
     assert body["verse"]["next_chapter_id"] == 1
     mock_user_repo.update_progress.assert_called_once_with("user-1", 2)
     mock_user_repo.update_streak.assert_called_once_with("user-1", 1, 1)
+
+
+def test_mark_verse_read_without_onboarding_is_not_found(monkeypatch):
+    mock_user_repo = MagicMock()
+    mock_user_repo.get_current_verse_id.side_effect = ValueError("Progression introuvable")
+    monkeypatch.setattr("adapters.routers.verse_router.SupabaseUserRepository", lambda: mock_user_repo)
+
+    response = client.post("/verse/read", headers=auth_headers())
+
+    assert response.status_code == 404
 
 
 def test_get_verse_explanation_blocked_plan_is_forbidden(monkeypatch, user_factory):
