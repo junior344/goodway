@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 
 from domain.entities.user import User
 from domain.repositories.user_repository import IUserRepository
-from infrastructure.supabase_client import get_supabase
+from infrastructure.supabase_client import get_supabase, execute_with_retry
 
 
 def _parse_datetime(value: object) -> Optional[datetime]:
@@ -155,14 +155,13 @@ class SupabaseUserRepository(IUserRepository):
 
     def get_current_verse_id(self, user_id: str) -> int:
         supabase = get_supabase()
-        data = (
-            supabase.table("user_progress")
+        data = execute_with_retry(
+            lambda: supabase.table("user_progress")
             .select("current_verse_id")
             .eq("user_id", user_id)
             .single()
             .execute()
-            .data
-        )
+        ).data
         if not isinstance(data, dict):
             raise ValueError(f"Progression introuvable pour l'utilisateur: {user_id}")
         return _parse_int(data["current_verse_id"])
