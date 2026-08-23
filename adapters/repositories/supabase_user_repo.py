@@ -56,14 +56,18 @@ class SupabaseUserRepository(IUserRepository):
 
     def find_by_id(self, user_id: str) -> Optional[User]:
         supabase = get_supabase()
-        data = (
+        # maybe_single() renvoie None (pas un objet reponse) quand 0 ligne ne
+        # correspond, dans cette version de supabase-py — .execute() peut donc
+        # etre None lui-meme, pas seulement .data. Concerne les 3 usages de
+        # maybe_single() dans ce fichier.
+        response = (
             supabase.table("users")
             .select("*")
             .eq("id", user_id)
             .maybe_single()
             .execute()
-            .data
         )
+        data = response.data if response is not None else None
         if not isinstance(data, dict):
             return None
         return _to_user(data)
@@ -99,26 +103,26 @@ class SupabaseUserRepository(IUserRepository):
 
     def has_progress(self, user_id: str) -> bool:
         supabase = get_supabase()
-        data = (
+        response = (
             supabase.table("user_progress")
             .select("id")
             .eq("user_id", user_id)
             .maybe_single()
             .execute()
-            .data
         )
+        data = response.data if response is not None else None
         return isinstance(data, dict)
 
     def get_progress_started_at(self, user_id: str) -> Optional[datetime]:
         supabase = get_supabase()
-        data = (
+        response = (
             supabase.table("user_progress")
             .select("started_at")
             .eq("user_id", user_id)
             .maybe_single()
             .execute()
-            .data
         )
+        data = response.data if response is not None else None
         if not isinstance(data, dict):
             return None
         return _parse_datetime(data.get("started_at"))
